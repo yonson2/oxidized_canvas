@@ -4,7 +4,10 @@ use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use crate::{
     common::settings::Settings,
     models::arts::{self, ArtParams},
-    services::{realtime, service_provider::ServiceProvider},
+    services::{
+        realtime,
+        service_provider::{ModelChoice, ServiceProvider},
+    },
     tasks::art_prompts::{IMAGE_PROMPT, SAMPLE_PROMPTS, SAMPLE_TITLES, TITLE_PROMPT},
 };
 use uuid::Uuid;
@@ -68,15 +71,16 @@ pub async fn create_art(ctx: &AppContext) -> Result<arts::Model> {
 }
 
 pub async fn replace_art(ctx: &AppContext, art_id: i32) -> Result<arts::Model> {
-    replace_art_inner(ctx, art_id, None).await
+    replace_art_inner(ctx, art_id, None, ModelChoice::default()).await
 }
 
 pub async fn replace_art_with_progress(
     ctx: &AppContext,
     art_id: i32,
     art_uuid: Uuid,
+    choice: ModelChoice,
 ) -> Result<arts::Model> {
-    let result = replace_art_inner(ctx, art_id, Some(art_uuid)).await;
+    let result = replace_art_inner(ctx, art_id, Some(art_uuid), choice).await;
 
     if result.is_err() {
         realtime::emit_art_replace_progress(
@@ -96,8 +100,9 @@ pub async fn rerender_art_image_with_progress(
     ctx: &AppContext,
     art_id: i32,
     art_uuid: Uuid,
+    image_model: Option<String>,
 ) -> Result<arts::Model> {
-    let result = rerender_art_image_inner(ctx, art_id, Some(art_uuid)).await;
+    let result = rerender_art_image_inner(ctx, art_id, Some(art_uuid), image_model).await;
 
     if result.is_err() {
         realtime::emit_art_replace_progress(
@@ -117,11 +122,12 @@ async fn replace_art_inner(
     ctx: &AppContext,
     art_id: i32,
     progress_art_uuid: Option<Uuid>,
+    choice: ModelChoice,
 ) -> Result<arts::Model> {
     let settings = settings(ctx)?;
-    let img_gen = ServiceProvider::random_img_service(&settings)
+    let img_gen = ServiceProvider::img_service_for(&settings, choice.image_model.as_deref())
         .map_err(|e| Error::Message(format!("Unable to configure image generator: {e}")))?;
-    let text_gen = ServiceProvider::random_txt_service(&settings)
+    let text_gen = ServiceProvider::txt_service_for(&settings, choice.text_model.as_deref())
         .map_err(|e| Error::Message(format!("Unable to configure text generator: {e}")))?;
 
     if let Some(art_uuid) = progress_art_uuid.as_ref() {
@@ -233,9 +239,10 @@ async fn rerender_art_image_inner(
     ctx: &AppContext,
     art_id: i32,
     progress_art_uuid: Option<Uuid>,
+    image_model: Option<String>,
 ) -> Result<arts::Model> {
     let settings = settings(ctx)?;
-    let img_gen = ServiceProvider::random_img_service(&settings)
+    let img_gen = ServiceProvider::img_service_for(&settings, image_model.as_deref())
         .map_err(|e| Error::Message(format!("Unable to configure image generator: {e}")))?;
 
     if let Some(art_uuid) = progress_art_uuid.as_ref() {

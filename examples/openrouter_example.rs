@@ -1,7 +1,5 @@
 use loco_rs::cli::playground;
-use oxidized_canvas::{
-    app::App, common, services::service_provider::ServiceProvider,
-};
+use oxidized_canvas::{app::App, common, services::service_provider::ServiceProvider};
 
 #[tokio::main]
 async fn main() -> loco_rs::Result<()> {

@@ -80,7 +80,18 @@ Edit Art #{{ item.id }}
       <form method="post" action="/backoffice/arts/{{ item.id }}/rerender" class="regeneration-form" style="margin-top: 18px;">
         <div class="info-card">
           <h3 style="margin-top: 0;">Regenerate image only</h3>
-          <p class="muted">Keep the saved title and prompt, but render a fresh image with a randomly selected image model. The stored model is updated when the render completes.</p>
+          <p class="muted">Keep the saved title and prompt, but render a fresh image. The stored model is updated when the render completes.</p>
+          <div class="regen-fields">
+            <div class="field">
+              <label for="rerender-image-model">Image model</label>
+              <select id="rerender-image-model" name="image_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in image_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
           <button class="button button-accent regeneration-button" type="submit" data-idle-label="Regenerate Image Only" data-pending-label="Rendering New Image...">Regenerate Image Only</button>
         </div>
       </form>
@@ -89,6 +100,26 @@ Edit Art #{{ item.id }}
         <div class="info-card">
           <h3 style="margin-top: 0;">Regenerate prompt, title, and image</h3>
           <p class="muted">This starts the full replacement pipeline in the background, then updates the image, prompt, title, model, and timestamp while keeping the same art id.</p>
+          <div class="regen-fields">
+            <div class="field">
+              <label for="replace-text-model">Text model</label>
+              <select id="replace-text-model" name="text_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in text_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="replace-image-model">Image model</label>
+              <select id="replace-image-model" name="image_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in image_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
           <button class="button button-danger regeneration-button" type="submit" data-idle-label="Start Full Regeneration" data-pending-label="Running Full Regeneration...">Start Full Regeneration</button>
         </div>
       </form>
@@ -180,7 +211,8 @@ document.addEventListener('DOMContentLoaded', function() {
         method: 'POST',
         headers: {
           'X-Requested-With': 'XMLHttpRequest'
-        }
+        },
+        body: new FormData(form)
       })
         .then(function(response) {
           if (!response.ok) {

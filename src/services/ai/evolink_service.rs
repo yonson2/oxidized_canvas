@@ -289,7 +289,10 @@ mod tests {
             .await
             .err()
             .unwrap();
-        assert!(err.to_string().contains("blocked by safety filters"), "{err}");
+        assert!(
+            err.to_string().contains("blocked by safety filters"),
+            "{err}"
+        );
     }
 
     #[tokio::test]

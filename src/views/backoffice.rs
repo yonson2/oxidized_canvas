@@ -34,6 +34,13 @@ pub fn art_index(v: &impl ViewRenderer, page: &BackofficeArtList) -> Result<Resp
     format::render().view(v, "backoffice/arts.html", serde_json::json!({"page": page}))
 }
 
+/// `RegenPools` carries the Model Pools offered on a backoffice detail page:
+/// the optional explicit choices for regeneration flows.
+pub struct RegenPools<'a> {
+    pub text_models: &'a [String],
+    pub image_models: &'a [String],
+}
+
 pub fn art_detail(
     v: &impl ViewRenderer,
     item: &arts::Model,
@@ -41,6 +48,7 @@ pub fn art_detail(
     next_id: Option<i32>,
     notice: Option<&str>,
     error: Option<&str>,
+    pools: RegenPools<'_>,
 ) -> Result<Response> {
     format::render().view(
         v,
@@ -51,6 +59,8 @@ pub fn art_detail(
             "next_id": next_id,
             "notice": notice,
             "error": error,
+            "text_models": pools.text_models,
+            "image_models": pools.image_models,
         }),
     )
 }
@@ -63,10 +73,24 @@ pub fn mix_index(v: &impl ViewRenderer, page: &BackofficeMixList) -> Result<Resp
     )
 }
 
-pub fn mix_detail(v: &impl ViewRenderer, item: &mixes::Model, art_ids: &[i32]) -> Result<Response> {
+pub fn mix_detail(
+    v: &impl ViewRenderer,
+    item: &mixes::Model,
+    art_ids: &[i32],
+    notice: Option<&str>,
+    error: Option<&str>,
+    pools: RegenPools<'_>,
+) -> Result<Response> {
     format::render().view(
         v,
         "backoffice/mix.html",
-        serde_json::json!({"item": item, "art_ids": art_ids}),
+        serde_json::json!({
+            "item": item,
+            "art_ids": art_ids,
+            "notice": notice,
+            "error": error,
+            "text_models": pools.text_models,
+            "image_models": pools.image_models,
+        }),
     )
 }

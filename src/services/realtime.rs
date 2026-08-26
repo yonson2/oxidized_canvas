@@ -79,6 +79,11 @@ pub fn art_replace_room(art_uuid: &Uuid) -> String {
 }
 
 #[must_use]
+pub fn mix_replace_room(mix_uuid: &Uuid) -> String {
+    format!("mix-replace:{mix_uuid}")
+}
+
+#[must_use]
 pub fn parse_subscription_id(value: &str) -> Option<Uuid> {
     Uuid::parse_str(value).ok()
 }
@@ -89,6 +94,10 @@ pub async fn emit_mix_progress(request_id: &Uuid, update: &ProgressUpdate) {
 
 pub async fn emit_art_replace_progress(art_uuid: &Uuid, update: &ProgressUpdate) {
     emit("art-replace-progress", art_replace_room(art_uuid), update).await;
+}
+
+pub async fn emit_mix_replace_progress(mix_uuid: &Uuid, update: &ProgressUpdate) {
+    emit("mix-replace-progress", mix_replace_room(mix_uuid), update).await;
 }
 
 async fn emit(event: &str, room: String, update: &ProgressUpdate) {

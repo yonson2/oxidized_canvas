@@ -4,7 +4,16 @@
 Mix #{{ item.id }}
 {% endblock title %}
 
+{% block head %}
+<script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+{% endblock head %}
+
 {% block content %}
+<div id="replace-status" class="notice"{% if not notice %} style="display:none;"{% endif %}>{{ notice | default(value="") }}</div>
+{% if error %}
+  <div class="error">{{ error }}</div>
+{% endif %}
+
 <section class="split-grid">
   <article class="panel">
     <div class="panel-body">
@@ -56,6 +65,53 @@ Mix #{{ item.id }}
         <p class="muted" style="white-space: pre-wrap; line-height: 1.6;">{{ item.prompt }}</p>
       </div>
 
+      <form method="post" action="/backoffice/mixes/{{ item.id }}/rerender" class="regeneration-form" style="margin-bottom: 18px;">
+        <div class="info-card">
+          <h3 style="margin-top: 0;">Regenerate image only</h3>
+          <p class="muted">Keep the saved prompt and title, but render a fresh mix image. The stored model is updated when the render completes.</p>
+          <div class="regen-fields">
+            <div class="field">
+              <label for="mix-rerender-image-model">Image model</label>
+              <select id="mix-rerender-image-model" name="image_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in image_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button class="button button-accent regeneration-button" type="submit" data-idle-label="Regenerate Image Only" data-pending-label="Rendering New Image...">Regenerate Image Only</button>
+        </div>
+      </form>
+
+      <form method="post" action="/backoffice/mixes/{{ item.id }}/replace" class="regeneration-form" style="margin-bottom: 18px;">
+        <div class="info-card">
+          <h3 style="margin-top: 0;">Regenerate prompt, title, and image</h3>
+          <p class="muted">This rebuilds the prompt and title from the same source artworks, renders a new image, then updates the mix in place while keeping the same id.</p>
+          <div class="regen-fields">
+            <div class="field">
+              <label for="mix-replace-text-model">Text model</label>
+              <select id="mix-replace-text-model" name="text_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in text_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="mix-replace-image-model">Image model</label>
+              <select id="mix-replace-image-model" name="image_model">
+                <option value="">Random draw from the configured pool</option>
+                {% for model in image_models %}
+                  <option value="{{ model }}">{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button class="button button-danger regeneration-button" type="submit" data-idle-label="Start Full Regeneration" data-pending-label="Running Full Regeneration...">Start Full Regeneration</button>
+        </div>
+      </form>
+
       <form method="post" action="/backoffice/mixes/{{ item.id }}/delete">
         <div class="info-card">
           <h3 style="margin-top: 0;">Delete this mix</h3>
@@ -66,4 +122,100 @@ Mix #{{ item.id }}
     </div>
   </article>
 </section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const forms = Array.from(document.querySelectorAll('.regeneration-form'));
+  const buttons = Array.from(document.querySelectorAll('.regeneration-button'));
+  const status = document.getElementById('replace-status');
+  const mixUuid = '{{ item.uuid }}';
+  const socket = window.io ? window.io() : null;
+  let subscribed = false;
+
+  function setButtonsDisabled(disabled) {
+    buttons.forEach(function(button) {
+      button.disabled = disabled;
+      if (!disabled) {
+        button.textContent = button.dataset.idleLabel;
+      }
+    });
+  }
+
+  function setStatus(message, isError) {
+    status.style.display = 'block';
+    status.className = isError ? 'error' : 'notice';
+    status.textContent = message;
+  }
+
+  function subscribeToProgress() {
+    if (subscribed || !socket) {
+      return;
+    }
+
+    subscribed = true;
+    if (socket.connected) {
+      socket.emit('subscribe-mix-replace', mixUuid);
+      return;
+    }
+
+    socket.once('connect', function() {
+      socket.emit('subscribe-mix-replace', mixUuid);
+    });
+  }
+
+  if (socket) {
+    socket.on('mix-replace-progress', function(update) {
+      setStatus(update.message, update.failed);
+
+      if (update.failed) {
+        setButtonsDisabled(false);
+        window.history.replaceState({}, '', window.location.pathname);
+        return;
+      }
+
+      if (update.done) {
+        window.setTimeout(function() {
+          window.location.href = window.location.pathname;
+        }, 900);
+      }
+    });
+  }
+
+  if (new URLSearchParams(window.location.search).has('queued')) {
+    subscribeToProgress();
+  }
+
+  forms.forEach(function(form) {
+    form.addEventListener('submit', function(event) {
+      event.preventDefault();
+      const button = form.querySelector('.regeneration-button');
+
+      setButtonsDisabled(true);
+      button.textContent = button.dataset.pendingLabel;
+      setStatus('Regeneration started. Live updates will appear here.', false);
+      subscribeToProgress();
+
+      fetch(form.action, {
+        method: 'POST',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new FormData(form)
+      })
+        .then(function(response) {
+          if (!response.ok) {
+            throw new Error('Unable to start regeneration');
+          }
+
+          window.history.replaceState({}, '', window.location.pathname + '?queued=1');
+        })
+        .catch(function(error) {
+          setButtonsDisabled(false);
+          setStatus('The regeneration could not be started.', true);
+          console.error(error);
+        });
+    });
+  });
+});
+</script>
 {% endblock content %}

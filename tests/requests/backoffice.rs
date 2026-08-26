@@ -28,6 +28,12 @@ struct EditArtBody<'a> {
     model: &'a str,
 }
 
+#[derive(Serialize)]
+struct RegenBody<'a> {
+    text_model: &'a str,
+    image_model: &'a str,
+}
+
 #[tokio::test]
 #[serial]
 async fn redirects_unauthenticated_backoffice_requests_to_login() {
@@ -204,6 +210,208 @@ async fn can_view_and_delete_mix_from_backoffice() {
         .await
         .unwrap();
     assert!(deleted.is_none());
+}
+
+#[tokio::test]
+#[serial]
+async fn art_regen_rejects_a_model_outside_the_pool() {
+    let (ctx, mut server) = boot_server().await;
+    let art = arts::Model::create(
+        &ctx.db,
+        &ArtParams {
+            image: STANDARD.encode("fake-image-bytes"),
+            prompt: "Prompt kept intact".to_string(),
+            title: "Title kept intact".to_string(),
+            model: Some("seed-model".to_string()),
+        },
+    )
+    .await
+    .unwrap();
+
+    server.add_cookie(backoffice_auth::session_cookie(&ctx).unwrap());
+
+    let replace = server
+        .post(&format!("/backoffice/arts/{}/replace", art.id))
+        .form(&RegenBody {
+            text_model: "rogue/text-model",
+            image_model: "",
+        })
+        .await;
+    let body = replace.text();
+    assert_eq!(replace.status_code(), 200, "{body}");
+    assert!(
+        body.contains("is not in the configured text model pool"),
+        "{body}"
+    );
+
+    let rerender = server
+        .post(&format!("/backoffice/arts/{}/rerender", art.id))
+        .form(&RegenBody {
+            text_model: "",
+            image_model: "rogue/image-model",
+        })
+        .await;
+    let body = rerender.text();
+    assert_eq!(rerender.status_code(), 200, "{body}");
+    assert!(
+        body.contains("is not in the configured image model pool"),
+        "{body}"
+    );
+
+    let unchanged = arts::Entity::find_by_id(art.id)
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(unchanged.title, "Title kept intact");
+    assert_eq!(unchanged.prompt, "Prompt kept intact");
+}
+
+#[tokio::test]
+#[serial]
+async fn art_regen_queues_when_choices_are_valid_or_random() {
+    let (ctx, mut server) = boot_server().await;
+    let art = arts::Model::create(
+        &ctx.db,
+        &ArtParams {
+            image: STANDARD.encode("fake-image-bytes"),
+            prompt: "Prompt for regen".to_string(),
+            title: "Regen me".to_string(),
+            model: Some("seed-model".to_string()),
+        },
+    )
+    .await
+    .unwrap();
+
+    server.add_cookie(backoffice_auth::session_cookie(&ctx).unwrap());
+
+    let rerender = server
+        .post(&format!("/backoffice/arts/{}/rerender", art.id))
+        .form(&RegenBody {
+            text_model: "",
+            image_model: "",
+        })
+        .await;
+    assert_eq!(rerender.status_code(), 303);
+    rerender.assert_header("location", format!("/backoffice/arts/{}?queued=1", art.id));
+
+    let replace = server
+        .post(&format!("/backoffice/arts/{}/replace", art.id))
+        .form(&RegenBody {
+            text_model: "",
+            image_model: "",
+        })
+        .await;
+    assert_eq!(replace.status_code(), 303);
+    replace.assert_header("location", format!("/backoffice/arts/{}?queued=1", art.id));
+}
+
+#[tokio::test]
+#[serial]
+async fn art_detail_renders_pool_selects() {
+    let (ctx, mut server) = boot_server().await;
+    let art = arts::Model::create(
+        &ctx.db,
+        &ArtParams {
+            image: STANDARD.encode("fake-image-bytes"),
+            prompt: "Prompt".to_string(),
+            title: "Selects page".to_string(),
+            model: Some("seed-model".to_string()),
+        },
+    )
+    .await
+    .unwrap();
+
+    server.add_cookie(backoffice_auth::session_cookie(&ctx).unwrap());
+
+    let details = server.get(&format!("/backoffice/arts/{}", art.id)).await;
+    let body = details.text();
+    assert_eq!(details.status_code(), 200, "{body}");
+    assert!(body.contains(r#"name="text_model""#), "{body}");
+    assert!(body.contains(r#"name="image_model""#), "{body}");
+    assert!(
+        body.contains("Random draw from the configured pool"),
+        "{body}"
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn mix_regen_validates_then_queues() {
+    let (ctx, mut server) = boot_server().await;
+    let art = arts::Model::create(
+        &ctx.db,
+        &ArtParams {
+            image: STANDARD.encode("fake-image-bytes"),
+            prompt: "Source prompt".to_string(),
+            title: "Source art".to_string(),
+            model: Some("seed-model".to_string()),
+        },
+    )
+    .await
+    .unwrap();
+    let mix = mixes::Model::create(
+        &ctx.db,
+        &MixParams {
+            image: STANDARD.encode("fake-mix-image-bytes"),
+            prompt: "Mix prompt to regen".to_string(),
+            title: "Mix to regen".to_string(),
+            model: "mix-model".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    mixarts::Model::create(
+        &ctx.db,
+        &MixArtParams {
+            mix_id: mix.id,
+            art_ids: vec![art.id],
+        },
+    )
+    .await
+    .unwrap();
+
+    server.add_cookie(backoffice_auth::session_cookie(&ctx).unwrap());
+
+    let bad_replace = server
+        .post(&format!("/backoffice/mixes/{}/replace", mix.id))
+        .form(&RegenBody {
+            text_model: "rogue/mix-model",
+            image_model: "",
+        })
+        .await;
+    let body = bad_replace.text();
+    assert_eq!(bad_replace.status_code(), 200, "{body}");
+    assert!(
+        body.contains("is not in the configured text model pool"),
+        "{body}"
+    );
+
+    let detail = server.get(&format!("/backoffice/mixes/{}", mix.id)).await;
+    let body = detail.text();
+    assert_eq!(detail.status_code(), 200, "{body}");
+    assert!(body.contains(r#"name="text_model""#), "{body}");
+    assert!(body.contains(r#"name="image_model""#), "{body}");
+
+    let rerender = server
+        .post(&format!("/backoffice/mixes/{}/rerender", mix.id))
+        .form(&RegenBody {
+            text_model: "",
+            image_model: "",
+        })
+        .await;
+    assert_eq!(rerender.status_code(), 303);
+    rerender.assert_header("location", format!("/backoffice/mixes/{}?queued=1", mix.id));
+
+    let replace = server
+        .post(&format!("/backoffice/mixes/{}/replace", mix.id))
+        .form(&RegenBody {
+            text_model: "",
+            image_model: "",
+        })
+        .await;
+    assert_eq!(replace.status_code(), 303);
+    replace.assert_header("location", format!("/backoffice/mixes/{}?queued=1", mix.id));
 }
 
 async fn boot_server() -> (loco_rs::app::AppContext, TestServer) {

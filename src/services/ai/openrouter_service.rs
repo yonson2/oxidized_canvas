@@ -136,7 +136,9 @@ mod tests {
         Mock::given(method("POST"))
             .and(path("/chat/completions"))
             .and(header("authorization", "Bearer sk-or-test-key"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(chat_response("a gallery of rust")))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(chat_response("a gallery of rust")),
+            )
             .mount(&server)
             .await;
 
@@ -247,7 +249,10 @@ mod tests {
 
         let svc = OpenRouterService::with_base_url("sk-or-test-key", "image/model", &server.uri())
             .unwrap();
-        let err = ImageGenerator::generate(&svc, "prompt").await.err().unwrap();
+        let err = ImageGenerator::generate(&svc, "prompt")
+            .await
+            .err()
+            .unwrap();
         assert!(err.to_string().contains("image"), "{err}");
     }
 }

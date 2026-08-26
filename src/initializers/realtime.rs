@@ -56,6 +56,24 @@ impl Initializer for RealtimeInitializer {
                     }
                 },
             );
+
+            socket.on(
+                "subscribe-mix-replace",
+                |socket: SocketRef, Data::<String>(mix_uuid)| async move {
+                    if let Some(mix_uuid) = realtime::parse_subscription_id(&mix_uuid) {
+                        socket.join(realtime::mix_replace_room(&mix_uuid));
+                        socket.emit("subscription-confirmed", &"mix-replace").ok();
+                    } else {
+                        warn!(subscription = %mix_uuid, "invalid mix replacement subscription");
+                        socket
+                            .emit(
+                                "subscription-error",
+                                &"Invalid mix replacement subscription.",
+                            )
+                            .ok();
+                    }
+                },
+            );
         });
 
         realtime::install(io);

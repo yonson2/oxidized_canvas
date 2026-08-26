@@ -90,9 +90,9 @@ pub async fn create(
 
         let arts = arts::Model::find_in(&ctx.db, params.art_ids.clone()).await?;
 
-        let img_gen = ServiceProvider::random_img_service(&settings)
+        let img_gen = ServiceProvider::mix_img_service(&settings)
             .map_err(|e| Error::Message(format!("Unable to configure image generator: {e}")))?;
-        let text_gen = ServiceProvider::random_txt_service(&settings)
+        let text_gen = ServiceProvider::mix_txt_service(&settings)
             .map_err(|e| Error::Message(format!("Unable to configure text generator: {e}")))?;
 
         realtime::emit_mix_progress(
