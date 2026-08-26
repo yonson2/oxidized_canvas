@@ -9,7 +9,8 @@ use crate::errors::Error;
 
 const EVOLINK_BASE_URL: &str = "https://api.evolink.ai";
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
-const MAX_WAIT: Duration = Duration::from_mins(15);
+#[allow(clippy::duration_suboptimal_units)] // from_mins needs a newer toolchain than the pinned 1.90
+const MAX_WAIT: Duration = Duration::from_secs(15 * 60);
 
 /// `EvolinkService` generates images through `EvoLink`, the Provider that serves
 /// Midjourney. `EvoLink` is asynchronous: submit a task, poll until it

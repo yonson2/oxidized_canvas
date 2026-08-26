@@ -43,5 +43,11 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trigger Coolify deploy
-        if: ${{ secrets.COOLIFY_WEBHOOK != '' }}
-        run: curl -fsS --max-time 30 "${{ secrets.COOLIFY_WEBHOOK }}"
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+        run: |
+          if [ -n "$COOLIFY_WEBHOOK" ]; then
+            curl -fsS --max-time 30 "$COOLIFY_WEBHOOK"
+          else
+            echo "COOLIFY_WEBHOOK not set; skipping Coolify trigger"
+          fi
