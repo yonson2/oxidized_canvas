@@ -23,7 +23,7 @@
     <img src="/mix/img/{{item.id}}.webp" alt="{{ item.title }}"/>
   </div>
   <p class="placard">
-    <span class="accession">#M{{ item.id }}</span> · Diffusion on canvas · {{ item.created_at | date(format="%Y") }}
+    <span class="accession">#M{{ item.id }}</span> · {{ item.created_at | date(format="%Y") }}
   </p>
   <p class="work-lineage">
     Mixed from

@@ -32,7 +32,7 @@ Base 4px. Figure gap 1.25rem, form gap 1.5rem, room padding 1rem, page bottom pa
 
 - `.spotlight` — `::before` radial lamplight gradient; one per room/feed item. Room pages put it on `.gallery-room` (not `<main>`) so the pool spans the header without a seam.
 - `.frame` — mat-line border + `--shadow-canvas` + inset background. `.frame.liked::after` is the collector's mark: a still verdigris line inset 7px (animation `collectorMark`, 500ms once). Liked works never animate in a loop.
-- `.placard` — accession label; `<span class="accession">#N</span> · Diffusion on canvas · YYYY`. Mixes use `#M{n}`.
+- `.placard` — accession label; `<span class="accession">#N</span> · YYYY` (feed: accession only). Mixes use `#M{n}`.
 - `.gallery-nav` — prev/next room links, uppercase label style, verdigris on hover only.
 - Feed structure: `.snap-container` > `.snap-item.spotlight[data-image-id]` > `.work-figure` (title / `.frame.image-container[data-image-id]` / placard). JS depends on the class names `snap-item`, `image-container`, `like-button` and on `data-image-id` — keep them.
 - `.like-button` — overlay heart, `opacity: 0` at rest; `animating.liking|.unliking` plays `heartPulse` 0.8s once (verdigris fill on like). No fireworks, no particle effects.

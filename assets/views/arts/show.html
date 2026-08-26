@@ -23,7 +23,7 @@
     <img src="/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%f") }}" alt="{{ item.title }}"/>
   </div>
   <p class="placard">
-    <span class="accession">#{{ item.id }}</span> · Diffusion on canvas · {{ item.created_at | date(format="%Y") }}
+    <span class="accession">#{{ item.id }}</span> · {{ item.created_at | date(format="%Y") }}
   </p>
   <nav class="gallery-nav">
     <span>
