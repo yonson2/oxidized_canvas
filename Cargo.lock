@@ -3371,6 +3371,7 @@ dependencies = [
  "migration",
  "openrouter-rs",
  "regex",
+ "reqwest",
  "rstest",
  "sea-orm",
  "serde",

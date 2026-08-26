@@ -17,3 +17,9 @@ impl From<base64::DecodeError> for Error {
         Self::AIError(format!("Base64 decoding error: {}", value))
     }
 }
+
+impl From<reqwest::Error> for Error {
+    fn from(value: reqwest::Error) -> Self {
+        Self::AIError(format!("EvoLink request failed: {value}"))
+    }
+}

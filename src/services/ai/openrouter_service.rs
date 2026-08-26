@@ -105,7 +105,7 @@ impl ImageGenerator for OpenRouterService {
 }
 
 /// `to_webp` takes in a slice of bytes of an image and converts it to `.webp`
-fn to_webp(image_bytes: &[u8]) -> Result<Vec<u8>, Error> {
+pub(super) fn to_webp(image_bytes: &[u8]) -> Result<Vec<u8>, Error> {
     let img = load_from_memory(image_bytes)?;
     let mut webp_buffer = Cursor::new(Vec::new());
     img.write_to(&mut webp_buffer, ImageFormat::WebP)?;

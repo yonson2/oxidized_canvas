@@ -6,6 +6,10 @@ pub struct Settings {
     pub openrouter_api_key: String,
     pub text_models: Vec<String>,
     pub image_models: Vec<String>,
+    #[serde(default)]
+    pub evolink_api_key: String,
+    #[serde(default)]
+    pub evolink_image_models: Vec<String>,
     pub old_db_url: String,
     pub backoffice_password: String,
 }

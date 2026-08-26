@@ -1,4 +1,5 @@
 use super::ai::{
+    evolink_service::EvolinkService,
     openrouter_service::OpenRouterService,
     traits::{ImageGenerator, TextGenerator},
 };
@@ -6,9 +7,12 @@ use crate::{common::settings::Settings, errors::Error};
 
 pub struct ServiceProvider {}
 
-fn is_configured(key: &str) -> bool {
+const OPENROUTER_PLACEHOLDER: &str = "openrouter_api_key_goes_here";
+const EVOLINK_PLACEHOLDER: &str = "evolink_api_key_goes_here";
+
+fn is_configured(key: &str, placeholder: &str) -> bool {
     let key = key.trim();
-    !key.is_empty() && key != "openrouter_api_key_goes_here"
+    !key.is_empty() && key != placeholder
 }
 
 fn draw(pool: &[String]) -> Option<&str> {
@@ -21,7 +25,7 @@ fn draw(pool: &[String]) -> Option<&str> {
 fn draw_service(pool: &[String], kind: &str, api_key: &str) -> Result<OpenRouterService, Error> {
     let model = draw(pool)
         .ok_or_else(|| Error::AIError(format!("No {kind} models configured")))?;
-    if !is_configured(api_key) {
+    if !is_configured(api_key, OPENROUTER_PLACEHOLDER) {
         return Err(Error::AIError(
             "OpenRouter API key is not configured".to_string(),
         ));
@@ -30,18 +34,40 @@ fn draw_service(pool: &[String], kind: &str, api_key: &str) -> Result<OpenRouter
 }
 
 impl ServiceProvider {
-    /// `random_img_service` draws a Model from the image Model Pool and returns
-    /// a generator bound to it.
+    /// `random_img_service` draws a Model from the image Model Pools and returns
+    /// a generator bound to it. EvoLink Models join the draw only when the
+    /// EvoLink key is configured.
     ///
     /// # Errors
     ///
-    /// If the image Model Pool is empty, or the OpenRouter key is not configured.
+    /// If every image Model Pool is empty, or the OpenRouter key is not configured.
     pub fn random_img_service(settings: &Settings) -> Result<Box<dyn ImageGenerator + Send>, Error> {
-        Ok(Box::new(draw_service(
-            &settings.image_models,
-            "image",
-            &settings.openrouter_api_key,
-        )?))
+        let evolink_models = if is_configured(&settings.evolink_api_key, EVOLINK_PLACEHOLDER) {
+            settings.evolink_image_models.as_slice()
+        } else {
+            &[]
+        };
+        let total = settings.image_models.len() + evolink_models.len();
+        if total == 0 {
+            return Err(Error::AIError("No image models configured".to_string()));
+        }
+        let pick = fastrand::usize(..total);
+        if let Some(model) = settings.image_models.get(pick) {
+            if !is_configured(&settings.openrouter_api_key, OPENROUTER_PLACEHOLDER) {
+                return Err(Error::AIError(
+                    "OpenRouter API key is not configured".to_string(),
+                ));
+            }
+            return Ok(Box::new(OpenRouterService::new(
+                &settings.openrouter_api_key,
+                model,
+            )?));
+        }
+        let model = &evolink_models[pick - settings.image_models.len()];
+        Ok(Box::new(EvolinkService::new(
+            &settings.evolink_api_key,
+            model,
+        )))
     }
 
     /// `random_txt_service` draws a Model from the text Model Pool and returns
@@ -136,5 +162,39 @@ mod tests {
                 "txt factory accepted key {bad_key:?}"
             );
         }
+    }
+
+    #[test]
+    fn random_img_service_draws_from_evolink_pool_when_configured() {
+        let mut s = settings(vec!["text/x".to_string()], vec![]);
+        s.evolink_api_key = "sk-evo-test-key".to_string();
+        s.evolink_image_models = vec!["mj-v8.1".to_string()];
+        let generator = ServiceProvider::random_img_service(&s).unwrap();
+        assert_eq!(generator.model_name(), "EvoLink: mj-v8.1");
+    }
+
+    #[test]
+    fn random_img_service_skips_evolink_pool_without_key() {
+        for bad_key in ["", "evolink_api_key_goes_here"] {
+            let mut s = settings(vec!["text/x".to_string()], vec![]);
+            s.evolink_api_key = bad_key.to_string();
+            s.evolink_image_models = vec!["mj-v8.1".to_string()];
+            let err = ServiceProvider::random_img_service(&s).err().unwrap();
+            assert!(err.to_string().contains("image"), "{err}");
+        }
+    }
+
+    #[test]
+    fn random_img_service_draws_across_both_pools() {
+        let mut s = settings(vec!["text/x".to_string()], vec!["image/x".to_string()]);
+        s.evolink_api_key = "sk-evo-test-key".to_string();
+        s.evolink_image_models = vec!["mj-v8.1".to_string()];
+        let name = ServiceProvider::random_img_service(&s)
+            .unwrap()
+            .model_name();
+        assert!(
+            name == "OpenRouter: image/x" || name == "EvoLink: mj-v8.1",
+            "drew {name}"
+        );
     }
 }

@@ -13,7 +13,8 @@ The configured set of Models eligible for random selection for a kind of generat
 _Avoid_: provider list
 
 **Provider**:
-The single external gateway all AI generation goes through: OpenRouter. It never varies per call — variety comes from Models, not Providers. (Historically Anthropic, OpenAI, Google and BFL were separate Providers; that concept is gone.)
+An external gateway that serves Models. Two are wired today: OpenRouter (the text and image Model Pools) and EvoLink (Midjourney image Models). Variety still comes from Models: each generation draws one Model at random from the relevant pool across all configured Providers.
+_Avoid_: provider list
 
 **The Gallery**:
 The public-facing website (templates in `assets/views/` outside `backoffice/`): the latest-Art page, the infinite feed, and the Mix flow. It has no navigation between its pages on purpose — each page is reached by URL alone.
