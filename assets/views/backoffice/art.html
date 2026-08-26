@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded', function() {
         headers: {
           'X-Requested-With': 'XMLHttpRequest'
         },
-        body: new FormData(form)
+        body: new URLSearchParams(new FormData(form))
       })
         .then(function(response) {
           if (!response.ok) {
