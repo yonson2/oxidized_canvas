@@ -11,6 +11,10 @@ const EVOLINK_BASE_URL: &str = "https://api.evolink.ai";
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
 #[allow(clippy::duration_suboptimal_units)] // from_mins needs a newer toolchain than the pinned 1.90
 const MAX_WAIT: Duration = Duration::from_secs(15 * 60);
+/// `EvoLink`'s Midjourney route rejects prompts longer than 1024 characters,
+/// counted by character, not tokens or bytes.
+const MAX_PROMPT_CHARS: usize = 1024;
+const ASPECT_RATIO_FLAG: &str = " --ar 1:1";
 
 /// `EvolinkService` generates images through `EvoLink`, the Provider that serves
 /// Midjourney. `EvoLink` is asynchronous: submit a task, poll until it
@@ -76,7 +80,7 @@ impl EvolinkService {
     async fn submit(&self, prompt: &str) -> Result<String, Error> {
         let request = CreateTaskRequest {
             model: self.model.clone(),
-            prompt: format!("{prompt} --ar 1:1"),
+            prompt: build_prompt(prompt),
             quality: "standard",
             model_params: ModelParams { speed: "fast" },
         };
@@ -135,6 +139,15 @@ impl EvolinkService {
     }
 }
 
+/// `build_prompt` appends the aspect-ratio flag and trims the text so the
+/// whole prompt fits `EvoLink`'s 1024-character limit. Longer saved prompts
+/// are cut at the boundary instead of failing the whole generation.
+fn build_prompt(prompt: &str) -> String {
+    let text_budget = MAX_PROMPT_CHARS - ASPECT_RATIO_FLAG.chars().count();
+    let text: String = prompt.trim().chars().take(text_budget).collect();
+    format!("{text}{ASPECT_RATIO_FLAG}")
+}
+
 async fn error_if_not_success(response: reqwest::Response) -> Result<reqwest::Response, Error> {
     if response.status().is_success() {
         return Ok(response);
@@ -168,6 +181,25 @@ mod tests {
         Mock, MockServer, ResponseTemplate,
         matchers::{header, method, path},
     };
+
+    #[test]
+    fn build_prompt_keeps_short_prompts_intact() {
+        let built = build_prompt("a rusty canvas");
+        assert_eq!(built, "a rusty canvas --ar 1:1");
+    }
+
+    #[test]
+    fn build_prompt_trims_overlong_prompts_to_the_evolink_limit() {
+        let long = format!(
+            "'Mixed-media painting on watercolor paper. {}'",
+            "joyous motion ".repeat(80)
+        );
+        assert!(long.chars().count() > MAX_PROMPT_CHARS);
+
+        let built = build_prompt(&long);
+        assert_eq!(built.chars().count(), MAX_PROMPT_CHARS);
+        assert!(built.ends_with(ASPECT_RATIO_FLAG));
+    }
 
     fn service(server: &MockServer) -> EvolinkService {
         let mut svc = EvolinkService::with_base_url("sk-evo-test-key", "mj-v8.1", &server.uri());
