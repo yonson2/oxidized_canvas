@@ -45,9 +45,12 @@ jobs:
       - name: Trigger Coolify deploy
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           if [ -n "$COOLIFY_WEBHOOK" ]; then
-            curl -fsS --max-time 30 "$COOLIFY_WEBHOOK"
+            curl -fsS --max-time 30 \
+              --request GET "$COOLIFY_WEBHOOK" \
+              --header "Authorization: Bearer $COOLIFY_TOKEN"
           else
             echo "COOLIFY_WEBHOOK not set; skipping Coolify trigger"
           fi
