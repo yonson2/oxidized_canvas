@@ -14,9 +14,9 @@ pub struct ProgressUpdate {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect_to: Option<String>,
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub done: bool,
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub failed: bool,
 }
 
@@ -52,10 +52,6 @@ impl ProgressUpdate {
     }
 }
 
-fn is_false(value: &bool) -> bool {
-    !*value
-}
-
 fn store() -> &'static RwLock<Option<SocketIo>> {
     SOCKET_IO.get_or_init(|| RwLock::new(None))
 }
@@ -64,6 +60,11 @@ fn socket_io() -> Option<SocketIo> {
     store().read().expect("socket io store poisoned").clone()
 }
 
+/// registers the socket io handle used by all progress emit helpers
+///
+/// # Panics
+///
+/// If the underlying lock is poisoned.
 pub fn install(io: SocketIo) {
     *store().write().expect("socket io store poisoned") = Some(io);
 }

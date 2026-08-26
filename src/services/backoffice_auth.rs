@@ -24,12 +24,22 @@ fn session_token(password: &str) -> String {
     URL_SAFE_NO_PAD.encode(hasher.finalize())
 }
 
+/// checks a candidate password against the configured backoffice password
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded.
 pub fn password_matches(ctx: &AppContext, candidate: &str) -> Result<bool> {
     let settings = settings(ctx)?;
     Ok(!settings.backoffice_password.trim().is_empty()
         && candidate.trim() == settings.backoffice_password.trim())
 }
 
+/// checks whether the request carries a valid backoffice session cookie
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded.
 pub fn is_authenticated(ctx: &AppContext, jar: &CookieJar) -> Result<bool> {
     let settings = settings(ctx)?;
     let Some(cookie) = jar.get(BACKOFFICE_COOKIE) else {
@@ -39,6 +49,11 @@ pub fn is_authenticated(ctx: &AppContext, jar: &CookieJar) -> Result<bool> {
     Ok(cookie.value() == session_token(&settings.backoffice_password))
 }
 
+/// builds the backoffice session cookie
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded.
 pub fn session_cookie(ctx: &AppContext) -> Result<Cookie<'static>> {
     let settings = settings(ctx)?;
     Ok(Cookie::build((
@@ -51,6 +66,11 @@ pub fn session_cookie(ctx: &AppContext) -> Result<Cookie<'static>> {
     .build())
 }
 
+/// adds the backoffice session cookie to the request jar
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded.
 pub fn log_in(ctx: &AppContext, jar: CookieJar) -> Result<CookieJar> {
     Ok(jar.add(session_cookie(ctx)?))
 }
@@ -61,6 +81,7 @@ pub fn log_out(jar: CookieJar) -> CookieJar {
     jar.remove(cookie)
 }
 
+#[must_use]
 pub fn redirect_to_login() -> Response {
     Redirect::to("/backoffice/login").into_response()
 }

@@ -14,7 +14,7 @@ impl From<image::ImageError> for Error {
 
 impl From<base64::DecodeError> for Error {
     fn from(value: base64::DecodeError) -> Self {
-        Self::AIError(format!("Base64 decoding error: {}", value))
+        Self::AIError(format!("Base64 decoding error: {value}"))
     }
 }
 

@@ -113,12 +113,12 @@ fn img_service(
 
 impl ServiceProvider {
     /// `random_img_service` draws a Model from the image Model Pools and returns
-    /// a generator bound to it. EvoLink Models join the draw only when the
-    /// EvoLink key is configured.
+    /// a generator bound to it. `EvoLink` Models join the draw only when the
+    /// `EvoLink` key is configured.
     ///
     /// # Errors
     ///
-    /// If every image Model Pool is empty, or the OpenRouter key is not configured.
+    /// If every image Model Pool is empty, or the `OpenRouter` key is not configured.
     pub fn random_img_service(
         settings: &Settings,
     ) -> Result<Box<dyn ImageGenerator + Send>, Error> {
@@ -130,13 +130,13 @@ impl ServiceProvider {
     ///
     /// # Errors
     ///
-    /// If the text Model Pool is empty, or the OpenRouter key is not configured.
+    /// If the text Model Pool is empty, or the `OpenRouter` key is not configured.
     pub fn random_txt_service(settings: &Settings) -> Result<Box<dyn TextGenerator + Send>, Error> {
         Self::txt_service_for(settings, None)
     }
 
     /// `img_service_for` returns a generator bound to `model` when given; it
-    /// must be a member of the art image Model Pool (EvoLink Models included
+    /// must be a member of the art image Model Pool (`EvoLink` Models included
     /// only when keyed). Without a model it draws at random from that pool.
     ///
     /// # Errors
@@ -157,7 +157,7 @@ impl ServiceProvider {
     ///
     /// # Errors
     ///
-    /// If the model is not in the pool, the pool is empty, or the OpenRouter
+    /// If the model is not in the pool, the pool is empty, or the `OpenRouter`
     /// key is not configured.
     pub fn txt_service_for(
         settings: &Settings,
@@ -178,7 +178,7 @@ impl ServiceProvider {
     /// # Errors
     ///
     /// If the model is not in the pool, the effective pools are empty, or the
-    /// OpenRouter key is not configured.
+    /// `OpenRouter` key is not configured.
     pub fn mix_img_service_for(
         settings: &Settings,
         model: Option<&str>,
@@ -196,7 +196,7 @@ impl ServiceProvider {
     /// # Errors
     ///
     /// If the model is not in the pool, the effective pool is empty, or the
-    /// OpenRouter key is not configured.
+    /// `OpenRouter` key is not configured.
     pub fn mix_txt_service_for(
         settings: &Settings,
         model: Option<&str>,
@@ -211,11 +211,11 @@ impl ServiceProvider {
 
     /// `mix_img_service` draws a Model at random for the Mix flow: from the mix
     /// image Model Pool when one is configured, otherwise from the default
-    /// image Model Pools (EvoLink Models included only when keyed).
+    /// image Model Pools (`EvoLink` Models included only when keyed).
     ///
     /// # Errors
     ///
-    /// If the effective image Model Pools are empty, or the OpenRouter key is not configured.
+    /// If the effective image Model Pools are empty, or the `OpenRouter` key is not configured.
     pub fn mix_img_service(settings: &Settings) -> Result<Box<dyn ImageGenerator + Send>, Error> {
         Self::mix_img_service_for(settings, None)
     }
@@ -226,13 +226,13 @@ impl ServiceProvider {
     ///
     /// # Errors
     ///
-    /// If the effective text Model Pool is empty, or the OpenRouter key is not configured.
+    /// If the effective text Model Pool is empty, or the `OpenRouter` key is not configured.
     pub fn mix_txt_service(settings: &Settings) -> Result<Box<dyn TextGenerator + Send>, Error> {
         Self::mix_txt_service_for(settings, None)
     }
 
     /// `image_pool` lists every image Model eligible for art regeneration:
-    /// the OpenRouter pool plus the EvoLink pool when keyed.
+    /// the `OpenRouter` pool plus the `EvoLink` pool when keyed.
     #[must_use]
     pub fn image_pool(settings: &Settings) -> Vec<String> {
         let mut pool = settings.image_models.clone();
@@ -272,7 +272,7 @@ impl ServiceProvider {
         }
     }
 
-    fn txt_pool(settings: &Settings) -> &[String] {
+    const fn txt_pool(settings: &Settings) -> &[String] {
         if settings.mix_text_models.is_empty() {
             settings.text_models.as_slice()
         } else {

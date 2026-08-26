@@ -9,10 +9,10 @@ use crate::errors::Error;
 
 const EVOLINK_BASE_URL: &str = "https://api.evolink.ai";
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
-const MAX_WAIT: Duration = Duration::from_secs(15 * 60);
+const MAX_WAIT: Duration = Duration::from_mins(15);
 
-/// `EvolinkService` generates images through EvoLink, the Provider that serves
-/// Midjourney. EvoLink is asynchronous: submit a task, poll until it
+/// `EvolinkService` generates images through `EvoLink`, the Provider that serves
+/// Midjourney. `EvoLink` is asynchronous: submit a task, poll until it
 /// completes, then download one of the result URLs.
 pub struct EvolinkService {
     client: reqwest::Client,
@@ -53,6 +53,7 @@ struct TaskError {
 }
 
 impl EvolinkService {
+    #[must_use]
     pub fn new(api_key: &str, model: &str) -> Self {
         Self::with_base_url(api_key, model, EVOLINK_BASE_URL)
     }

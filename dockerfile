@@ -1,10 +1,16 @@
-FROM rust:1.90-slim-bookworm as builder
+FROM lukemathwalker/cargo-chef:latest-rust-1.90 AS chef
+WORKDIR /usr/src
 
-WORKDIR /usr/src/
-
+FROM chef AS planner
 COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
 
-RUN cargo build --release
+FROM chef AS builder
+COPY --from=planner /usr/src/recipe.json ./recipe.json
+# Dependencies build in their own layer: cached until Cargo.toml/lock change.
+RUN cargo chef cook --release --recipe-path recipe.json
+COPY . .
+RUN cargo build --release --bin oxidized_canvas-cli
 
 FROM debian:bookworm-slim
 RUN apt-get update \

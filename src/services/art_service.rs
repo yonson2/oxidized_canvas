@@ -21,6 +21,12 @@ fn settings(ctx: &AppContext) -> Result<Settings> {
     )
 }
 
+/// generates a new art (prompt, title, image) and saves it
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, a model service cannot be built,
+/// or any generation or DB step fails.
 pub async fn create_art(ctx: &AppContext) -> Result<arts::Model> {
     let settings = settings(ctx)?;
     let img_gen = ServiceProvider::random_img_service(&settings)
@@ -70,10 +76,22 @@ pub async fn create_art(ctx: &AppContext) -> Result<arts::Model> {
     .map_err(Into::into)
 }
 
+/// replaces an art's prompt, title and image with fresh generations
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, a model service cannot be built,
+/// or any generation or DB step fails.
 pub async fn replace_art(ctx: &AppContext, art_id: i32) -> Result<arts::Model> {
     replace_art_inner(ctx, art_id, None, ModelChoice::default()).await
 }
 
+/// re-renders an art end to end, emitting socket progress events
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, a model service cannot be built,
+/// or any generation or DB step fails.
 pub async fn replace_art_with_progress(
     ctx: &AppContext,
     art_id: i32,
@@ -96,6 +114,12 @@ pub async fn replace_art_with_progress(
     result
 }
 
+/// re-renders only the image of an existing art, emitting socket progress
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, no image model service can be built,
+/// or the generation or DB update step fails.
 pub async fn rerender_art_image_with_progress(
     ctx: &AppContext,
     art_id: i32,

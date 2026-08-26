@@ -56,7 +56,7 @@ impl ModelVec for [Model] {
     fn to_formatted_prompts(&self) -> String {
         self.iter()
             .enumerate()
-            .map(|(i, a)| format![" - Prompt {}: {}", i + 1, a.prompt.as_str(),])
+            .map(|(i, a)| format!(" - Prompt {}: {}", i + 1, a.prompt.as_str()))
             .collect::<Vec<String>>()
             .join("\n\n")
     }
@@ -64,7 +64,7 @@ impl ModelVec for [Model] {
     fn to_formatted_titles(&self) -> String {
         self.iter()
             .enumerate()
-            .map(|(i, a)| format![" - Title {}: {}", i + 1, a.title.as_str(),])
+            .map(|(i, a)| format!(" - Title {}: {}", i + 1, a.title.as_str()))
             .collect::<Vec<String>>()
             .join("\n\n")
     }
@@ -81,9 +81,9 @@ impl super::_entities::arts::Model {
         let txn = db.begin().await?;
 
         let art = arts::ActiveModel {
-            image: ActiveValue::set(params.image.to_string()),
-            prompt: ActiveValue::set(params.prompt.to_string()),
-            title: ActiveValue::set(params.title.to_string()),
+            image: ActiveValue::set(params.image.clone()),
+            prompt: ActiveValue::set(params.prompt.clone()),
+            title: ActiveValue::set(params.title.clone()),
             model: ActiveValue::set(params.model.clone()),
             ..Default::default()
         }
@@ -135,7 +135,7 @@ impl super::_entities::arts::Model {
     /// # Errors
     ///
     /// On DB query error
-    pub async fn find_in(db: &DatabaseConnection, ids: Vec<i32>) -> ModelResult<Vec<Model>> {
+    pub async fn find_in(db: &DatabaseConnection, ids: Vec<i32>) -> ModelResult<Vec<Self>> {
         let arts = arts::Entity::find()
             .filter(arts::Column::Id.is_in(ids))
             .all(db)
@@ -295,6 +295,11 @@ impl super::_entities::arts::Model {
         Ok(arts)
     }
 
+    /// finds a paginated page of arts for the backoffice list
+    ///
+    /// # Errors
+    ///
+    /// When could not find arts or DB query error
     pub async fn find_backoffice_page(
         db: &DatabaseConnection,
         page: u64,
@@ -333,6 +338,11 @@ impl super::_entities::arts::Model {
         })
     }
 
+    /// collects counters and date bounds for the backoffice dashboard
+    ///
+    /// # Errors
+    ///
+    /// When could not count arts or DB query error
     pub async fn backoffice_stats(db: &DatabaseConnection) -> Result<BackofficeStats, Error> {
         let now = chrono::Utc::now();
         let total_arts = arts::Entity::find().count(db).await?;
@@ -399,6 +409,11 @@ impl super::_entities::arts::Model {
         })
     }
 
+    /// updates the editable fields of an art
+    ///
+    /// # Errors
+    ///
+    /// When could not find the art or DB update error
     pub async fn update_details(
         db: &DatabaseConnection,
         id: i32,
@@ -418,6 +433,11 @@ impl super::_entities::arts::Model {
         art_active_model.update(db).await.map_err(Into::into)
     }
 
+    /// deletes an art by its id
+    ///
+    /// # Errors
+    ///
+    /// When could not find the art or DB delete error
     pub async fn delete_by_id(db: &DatabaseConnection, id: i32) -> ModelResult<()> {
         let art = arts::Entity::find_by_id(id)
             .one(db)
@@ -428,6 +448,11 @@ impl super::_entities::arts::Model {
         Ok(())
     }
 
+    /// finds the id of the art created just before the given one
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
     pub async fn find_previous_id(db: &DatabaseConnection, id: i32) -> ModelResult<Option<i32>> {
         Ok(arts::Entity::find()
             .filter(arts::Column::Id.lt(id))
@@ -440,6 +465,11 @@ impl super::_entities::arts::Model {
             .map(|art| art.id))
     }
 
+    /// finds the id of the art created just after the given one
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
     pub async fn find_next_id(db: &DatabaseConnection, id: i32) -> ModelResult<Option<i32>> {
         Ok(arts::Entity::find()
             .filter(arts::Column::Id.gt(id))

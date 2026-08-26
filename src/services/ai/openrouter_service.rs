@@ -18,7 +18,7 @@ use crate::errors::Error;
 const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
 
 /// `OpenRouterService` generates text and images through the single Provider
-/// (OpenRouter), bound to one Model drawn from a Model Pool.
+/// (`OpenRouter`), bound to one Model drawn from a Model Pool.
 pub struct OpenRouterService {
     client: OpenRouterClient,
     model: String,
@@ -27,7 +27,7 @@ pub struct OpenRouterService {
 impl OpenRouterService {
     /// # Errors
     ///
-    /// If the OpenRouter client cannot be built.
+    /// If the `OpenRouter` client cannot be built.
     pub fn new(api_key: &str, model: &str) -> Result<Self, Error> {
         Self::with_base_url(api_key, model, OPENROUTER_BASE_URL)
     }

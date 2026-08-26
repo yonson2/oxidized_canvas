@@ -32,7 +32,7 @@ impl super::_entities::mixarts::Model {
     pub async fn create(db: &DatabaseConnection, params: &MixArtParams) -> ModelResult<()> {
         let txn = db.begin().await?;
 
-        for art_id in params.art_ids.clone().into_iter() {
+        for art_id in params.art_ids.clone() {
             mixarts::ActiveModel {
                 art_id: ActiveValue::set(art_id),
                 mix_id: ActiveValue::set(params.mix_id),

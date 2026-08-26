@@ -495,7 +495,7 @@ async fn render_art_detail(
         next_id,
         notice,
         error,
-        views::backoffice::RegenPools {
+        &views::backoffice::RegenPools {
             text_models: &text_models,
             image_models: &image_models,
         },
@@ -519,7 +519,7 @@ async fn render_mix_detail(
         &art_ids,
         notice,
         error,
-        views::backoffice::RegenPools {
+        &views::backoffice::RegenPools {
             text_models: &text_models,
             image_models: &image_models,
         },

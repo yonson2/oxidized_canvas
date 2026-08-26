@@ -1,4 +1,5 @@
 #![allow(clippy::missing_errors_doc)]
+#![allow(clippy::too_many_lines)]
 #![allow(clippy::unnecessary_struct_initialization)]
 #![allow(clippy::unused_async)]
 use axum::{
@@ -52,7 +53,7 @@ pub async fn show(
 ) -> Result<Response> {
     let item = load_item(&ctx, id).await?;
     let mut ids = mixarts::Model::find_art_ids(&ctx.db, id).await?;
-    ids.sort();
+    ids.sort_unstable();
 
     views::mixes::show(&v, &item, &ids)
 }

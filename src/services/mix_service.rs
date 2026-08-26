@@ -25,6 +25,12 @@ fn settings(ctx: &AppContext) -> Result<Settings> {
     )
 }
 
+/// re-renders a mix end to end, emitting socket progress events
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, a model service cannot be built,
+/// or any generation or DB step fails.
 pub async fn replace_mix_with_progress(
     ctx: &AppContext,
     mix_id: i32,
@@ -47,6 +53,12 @@ pub async fn replace_mix_with_progress(
     result
 }
 
+/// re-renders only the image of an existing mix, emitting socket progress
+///
+/// # Errors
+///
+/// If the app settings cannot be loaded, no image model service can be built,
+/// or the generation or DB update step fails.
 pub async fn rerender_mix_image_with_progress(
     ctx: &AppContext,
     mix_id: i32,
@@ -82,7 +94,7 @@ async fn replace_mix_inner(
         .map_err(|e| Error::Message(format!("Unable to configure text generator: {e}")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "preparing",
         "Collecting the source artworks...",
     )
@@ -95,7 +107,7 @@ async fn replace_mix_inner(
     }
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "prompting",
         "Writing a new shared prompt from the source artworks...",
     )
@@ -108,7 +120,7 @@ async fn replace_mix_inner(
         .map_err(|e| Error::Message(format!("Failed to generate mix prompt: {e}")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "titling",
         "Prompt ready. Writing a new title...",
     )
@@ -123,7 +135,7 @@ async fn replace_mix_inner(
         .map_err(|e| Error::Message(format!("Failed to generate title: {e}")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "rendering",
         "Title locked in. Rendering the mixed image now...",
     )
@@ -135,7 +147,7 @@ async fn replace_mix_inner(
         .map_err(|e| Error::Message(format!("Failed to generate image: {e}")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "saving",
         "Image finished. Saving the regenerated mix...",
     )
@@ -157,7 +169,7 @@ async fn replace_mix_inner(
         .map_err(Error::from)?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "complete",
         "Regeneration finished. Reloading this mix with the new result...",
     )
@@ -177,7 +189,7 @@ async fn rerender_mix_image_inner(
         .map_err(|e| Error::Message(format!("Unable to configure image generator: {e}")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "preparing",
         "Loading the saved prompt and preparing a new render...",
     )
@@ -189,7 +201,7 @@ async fn rerender_mix_image_inner(
         .ok_or_else(|| Error::string(&format!("Mix with ID {mix_id} not found")))?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "rendering",
         "Using the saved prompt to generate a fresh image...",
     )
@@ -205,7 +217,7 @@ async fn rerender_mix_image_inner(
     mix_active_model.model = Set(img_gen.model_name());
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "saving",
         "Saving the new image and updated model...",
     )
@@ -217,7 +229,7 @@ async fn rerender_mix_image_inner(
         .map_err(Error::from)?;
 
     emit_progress(
-        &progress_mix_uuid,
+        progress_mix_uuid.as_ref(),
         "complete",
         "The new image is ready. Reloading this mix now...",
     )
@@ -226,7 +238,7 @@ async fn rerender_mix_image_inner(
     Ok(updated_mix)
 }
 
-async fn emit_progress(uuid: &Option<Uuid>, stage: &'static str, message: &str) {
+async fn emit_progress(uuid: Option<&Uuid>, stage: &'static str, message: &str) {
     if let Some(uuid) = uuid {
         realtime::emit_mix_replace_progress(uuid, &realtime::ProgressUpdate::new(stage, message))
             .await;

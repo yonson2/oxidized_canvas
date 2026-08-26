@@ -19,8 +19,7 @@ const CONFIG_FOLDER_ENV: &str = "LOCO_CONFIG_FOLDER";
 /// the expected configuration shape.
 pub fn load(env: &Environment) -> Result<Config> {
     let folder = std::env::var_os(CONFIG_FOLDER_ENV)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(DEFAULT_CONFIG_FOLDER));
+        .map_or_else(|| PathBuf::from(DEFAULT_CONFIG_FOLDER), PathBuf::from);
     load_from_folder(env, &folder)
 }
 

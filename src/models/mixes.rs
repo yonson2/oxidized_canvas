@@ -41,9 +41,9 @@ impl super::_entities::mixes::Model {
         let txn = db.begin().await?;
 
         let art = mixes::ActiveModel {
-            image: ActiveValue::set(params.image.to_string()),
-            prompt: ActiveValue::set(params.prompt.to_string()),
-            title: ActiveValue::set(params.title.to_string()),
+            image: ActiveValue::set(params.image.clone()),
+            prompt: ActiveValue::set(params.prompt.clone()),
+            title: ActiveValue::set(params.title.clone()),
             model: ActiveValue::set(params.model.clone()),
             ..Default::default()
         }
@@ -85,6 +85,11 @@ impl super::_entities::mixes::Model {
         Ok(img)
     }
 
+    /// finds the latest n mixes ordered by creation date (most recent first)
+    ///
+    /// # Errors
+    ///
+    /// When could not find mixes or DB query error
     pub async fn find_n_latest(db: &DatabaseConnection, n: u64) -> ModelResult<Vec<Self>> {
         mixes::Entity::find()
             .order_by_desc(mixes::Column::CreatedAt)
@@ -94,6 +99,11 @@ impl super::_entities::mixes::Model {
             .map_err(Into::into)
     }
 
+    /// finds a paginated page of mixes for the backoffice list
+    ///
+    /// # Errors
+    ///
+    /// When could not find mixes or DB query error
     pub async fn find_backoffice_page(
         db: &DatabaseConnection,
         page: u64,
@@ -120,6 +130,11 @@ impl super::_entities::mixes::Model {
         })
     }
 
+    /// deletes a mix by its id
+    ///
+    /// # Errors
+    ///
+    /// When could not find the mix or DB delete error
     pub async fn delete_by_id(db: &DatabaseConnection, id: i32) -> ModelResult<()> {
         let mix = mixes::Entity::find_by_id(id)
             .one(db)

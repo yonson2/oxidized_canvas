@@ -23,7 +23,7 @@ impl Task for ReplaceArt {
             ))
         })?;
 
-        println!("Attempting to replace art with ID: {}", art_id);
+        println!("Attempting to replace art with ID: {art_id}");
         let updated_art = art_service::replace_art(ctx, art_id).await?;
 
         println!(
