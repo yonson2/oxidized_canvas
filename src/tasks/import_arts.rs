@@ -18,8 +18,7 @@ impl Task for ImportArts {
         }
     }
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
-        let settings =
-            common::settings::Settings::from_json(&ctx.config.settings.clone().ok_or(0).unwrap())?;
+        let settings = common::settings::Settings::from_ctx(ctx)?;
         let db: DatabaseConnection = Database::connect(&settings.old_db_url).await?;
         let unique: Vec<Art> = Art::find_by_statement(Statement::from_sql_and_values(
             DbBackend::Postgres,
@@ -40,7 +39,7 @@ impl Task for ImportArts {
                 },
             )
             .await?;
-            println!("Succesfully imported {} - {}", a.id, a.title);
+            tracing::info!(id = a.id, title = %a.title, "imported art");
         }
         Ok(())
     }

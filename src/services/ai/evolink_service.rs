@@ -9,8 +9,7 @@ use crate::errors::Error;
 
 const EVOLINK_BASE_URL: &str = "https://api.evolink.ai";
 const POLL_INTERVAL: Duration = Duration::from_secs(5);
-#[allow(clippy::duration_suboptimal_units)] // from_mins needs a newer toolchain than the pinned 1.90
-const MAX_WAIT: Duration = Duration::from_secs(15 * 60);
+const MAX_WAIT: Duration = Duration::from_mins(15);
 /// `EvoLink`'s Midjourney route rejects prompts longer than 1024 characters,
 /// counted by character, not tokens or bytes.
 const MAX_PROMPT_CHARS: usize = 1024;
@@ -141,10 +140,18 @@ impl EvolinkService {
 
 /// `build_prompt` appends the aspect-ratio flag and trims the text so the
 /// whole prompt fits `EvoLink`'s 1024-character limit. Longer saved prompts
-/// are cut at the boundary instead of failing the whole generation.
+/// are cut at the last whole word instead of failing the whole generation.
+/// `--` and `::` are removed, since Midjourney reads them as parameters.
 fn build_prompt(prompt: &str) -> String {
     let text_budget = MAX_PROMPT_CHARS - ASPECT_RATIO_FLAG.chars().count();
-    let text: String = prompt.trim().chars().take(text_budget).collect();
+    let text = prompt.replace("--", " ").replace("::", " ");
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let text = match text.char_indices().nth(text_budget) {
+        None => text.as_str(),
+        Some((cut, _)) => text[..cut]
+            .rsplit_once(' ')
+            .map_or(&text[..cut], |(whole_words, _)| whole_words),
+    };
     format!("{text}{ASPECT_RATIO_FLAG}")
 }
 
@@ -197,8 +204,17 @@ mod tests {
         assert!(long.chars().count() > MAX_PROMPT_CHARS);
 
         let built = build_prompt(&long);
-        assert_eq!(built.chars().count(), MAX_PROMPT_CHARS);
-        assert!(built.ends_with(ASPECT_RATIO_FLAG));
+        assert!(built.chars().count() <= MAX_PROMPT_CHARS);
+        assert!(
+            built.ends_with(&format!("motion{ASPECT_RATIO_FLAG}")),
+            "{built}"
+        );
+    }
+
+    #[test]
+    fn build_prompt_removes_midjourney_parameter_syntax() {
+        let built = build_prompt("etching of a pier --stop 50 with weights::2");
+        assert_eq!(built, "etching of a pier stop 50 with weights 2 --ar 1:1");
     }
 
     fn service(server: &MockServer) -> EvolinkService {

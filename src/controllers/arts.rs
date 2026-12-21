@@ -1,6 +1,3 @@
-#![allow(clippy::missing_errors_doc)]
-#![allow(clippy::unnecessary_struct_initialization)]
-#![allow(clippy::unused_async)]
 use axum::debug_handler;
 use axum::extract::Query;
 use axum::http::{StatusCode, header};
@@ -111,26 +108,19 @@ pub async fn serve_image(
         .into_response())
 }
 
+/// `sitemap` builds a sitemap.xml for our site, rooted at `server.host`.
 #[debug_handler]
-/// `sitemap` builds a sitemap.xml for our site
-/// # Panics
-///
-/// Panics because I haven't handled the `TODO` yet.
 pub async fn sitemap(State(ctx): State<AppContext>) -> Result<Response> {
     let ids = Model::find_ids(&ctx.db).await?;
-    //TODO: move to settings
-    let base_url = "https://imaginarygallery.net/";
+    let base_url = format!("{}/", ctx.config.server.host.trim_end_matches('/'));
 
-    //TODO: remove unwraps, don't want to be bothered converting
-    // this code has been working for a year.
-    let mut urls: Vec<Url> = vec![
-        Url::builder(String::from(base_url))
+    let mut urls = vec![
+        Url::builder(base_url.clone())
             .change_frequency(ChangeFrequency::Daily)
             .priority(1.0)
             .build()
-            .expect("Valid sitemap config"),
+            .map_err(sitemap_error)?,
     ];
-
     for id in ids {
         urls.push(
             Url::builder(format!("{base_url}{id}"))
@@ -138,15 +128,22 @@ pub async fn sitemap(State(ctx): State<AppContext>) -> Result<Response> {
                 .priority(0.8)
                 .change_frequency(ChangeFrequency::Yearly)
                 .build()
-                .expect("Valid sitemap url"),
+                .map_err(sitemap_error)?,
         );
     }
-    let url_set: UrlSet = UrlSet::new(urls).expect("valid urlset");
-    let mut buf = Vec::<u8>::new();
-    url_set.write(&mut buf).expect("write urlset to buffer");
+    let mut buf = Vec::new();
+    UrlSet::new(urls)
+        .map_err(sitemap_error)?
+        .write(&mut buf)
+        .map_err(sitemap_error)?;
 
     Ok((StatusCode::OK, [(header::CONTENT_TYPE, "text/xml")], buf).into_response())
 }
+
+fn sitemap_error(e: impl std::fmt::Display) -> Error {
+    Error::Message(format!("Failed to build sitemap: {e}"))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .add("/", get(show_latest))

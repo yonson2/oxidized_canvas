@@ -66,7 +66,6 @@ impl Hooks for App {
     }
 
     fn register_tasks(tasks: &mut Tasks) {
-        tasks.register(tasks::clean_titles::CleanTitles);
         tasks.register(tasks::import_arts::ImportArts);
         tasks.register(tasks::create_art::CreateArt);
         tasks.register(tasks::replace_art::ReplaceArt);

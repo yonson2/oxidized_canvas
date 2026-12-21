@@ -19,7 +19,6 @@ use migration::Migrator;
 
 use crate::app::App;
 
-#[allow(clippy::module_name_repetitions)]
 pub struct SeedData;
 #[async_trait]
 impl Task for SeedData {

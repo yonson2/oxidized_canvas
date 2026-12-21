@@ -1,6 +1,3 @@
-#![allow(clippy::missing_errors_doc)]
-#![allow(clippy::unused_async)]
-
 use axum::{
     Form, debug_handler,
     extract::Query,
@@ -404,15 +401,6 @@ fn normalize_model(model: &str) -> Option<String> {
     (!model.is_empty()).then(|| model.to_string())
 }
 
-fn settings(ctx: &AppContext) -> Result<Settings> {
-    Settings::from_json(
-        &ctx.config
-            .settings
-            .clone()
-            .ok_or(Error::Message("Invalid settings".into()))?,
-    )
-}
-
 /// `resolve_model_choice` turns the optional form selects into a `ModelChoice`.
 /// A chosen Model must belong to the flow's Model Pool; an empty value means
 /// draw at random.
@@ -421,7 +409,7 @@ fn resolve_model_choice(
     form: &RegenForm,
     mix: bool,
 ) -> std::result::Result<ModelChoice, String> {
-    let settings = settings(ctx).map_err(|e| e.to_string())?;
+    let settings = Settings::from_ctx(ctx).map_err(|e| e.to_string())?;
     let (text_pool, image_pool) = pools_for(&settings, mix);
 
     Ok(ModelChoice {
@@ -465,7 +453,7 @@ fn pools_for(settings: &Settings, mix: bool) -> (Vec<String>, Vec<String>) {
 }
 
 async fn model_options(ctx: &AppContext, mix: bool) -> Result<(Vec<String>, Vec<String>)> {
-    Ok(pools_for(&settings(ctx)?, mix))
+    Ok(pools_for(&Settings::from_ctx(ctx)?, mix))
 }
 
 fn require_auth(ctx: &AppContext, jar: &CookieJar) -> Result<Option<Response>> {

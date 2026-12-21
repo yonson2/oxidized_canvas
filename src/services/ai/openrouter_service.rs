@@ -82,6 +82,7 @@ impl ImageGenerator for OpenRouterService {
             .model(&self.model)
             .prompt(prompt)
             .aspect_ratio("1:1")
+            .response_format("b64_json")
             .build()?;
 
         let response = self.client.images().create(&request).await?;
@@ -89,7 +90,7 @@ impl ImageGenerator for OpenRouterService {
         let b64_json = response
             .data
             .first()
-            .map(|image| &image.b64_json)
+            .and_then(|image| image.b64_json.as_deref())
             .ok_or_else(|| {
                 Error::AIError("OpenRouter response did not contain image data".to_string())
             })?;
@@ -123,7 +124,7 @@ mod tests {
     fn chat_response(content: &str) -> serde_json::Value {
         serde_json::json!({
             "id": "gen-1",
-            "created": 1753710000,
+            "created": 1_753_710_000,
             "model": "text/model",
             "object": "chat.completion",
             "choices": [{"index": 0, "message": {"role": "assistant", "content": content}}]
@@ -163,7 +164,7 @@ mod tests {
             .and(path("/chat/completions"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "id": "gen-2",
-                "created": 1753710000,
+                "created": 1_753_710_000,
                 "model": "text/model",
                 "object": "chat.completion",
                 "choices": []
@@ -210,7 +211,7 @@ mod tests {
             .and(path("/images"))
             .and(header("authorization", "Bearer sk-or-test-key"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "created": 1753710000,
+                "created": 1_753_710_000,
                 "data": [{"b64_json": one_pixel_png_b64(), "media_type": "image/png"}]
             })))
             .mount(&server)
@@ -222,7 +223,6 @@ mod tests {
             .await
             .unwrap();
 
-        use base64::{Engine, engine::general_purpose};
         let bytes = general_purpose::STANDARD.decode(&result).unwrap();
         assert!(bytes.starts_with(b"RIFF"), "expected WebP bytes");
         let img = image::load_from_memory(&bytes).unwrap();
@@ -241,7 +241,7 @@ mod tests {
         Mock::given(method("POST"))
             .and(path("/images"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "created": 1753710000,
+                "created": 1_753_710_000,
                 "data": []
             })))
             .mount(&server)

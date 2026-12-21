@@ -17,7 +17,7 @@ impl Task for CreateArt {
             .await
             .map_err(|e| Error::Message(format!("Unable to create art: {e}")))?;
 
-        println!("Created art: {} - {}", art.id, art.title);
+        tracing::info!(id = art.id, title = %art.title, "created art");
         Ok(())
     }
 }

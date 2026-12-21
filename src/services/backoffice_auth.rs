@@ -8,15 +8,6 @@ use crate::common::settings::Settings;
 
 const BACKOFFICE_COOKIE: &str = "backoffice_session";
 
-fn settings(ctx: &AppContext) -> Result<Settings> {
-    Settings::from_json(
-        &ctx.config
-            .settings
-            .clone()
-            .ok_or(Error::Message("Invalid settings".into()))?,
-    )
-}
-
 fn session_token(password: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update("oxidized_canvas_backoffice");
@@ -30,7 +21,7 @@ fn session_token(password: &str) -> String {
 ///
 /// If the app settings cannot be loaded.
 pub fn password_matches(ctx: &AppContext, candidate: &str) -> Result<bool> {
-    let settings = settings(ctx)?;
+    let settings = Settings::from_ctx(ctx)?;
     Ok(!settings.backoffice_password.trim().is_empty()
         && candidate.trim() == settings.backoffice_password.trim())
 }
@@ -41,7 +32,7 @@ pub fn password_matches(ctx: &AppContext, candidate: &str) -> Result<bool> {
 ///
 /// If the app settings cannot be loaded.
 pub fn is_authenticated(ctx: &AppContext, jar: &CookieJar) -> Result<bool> {
-    let settings = settings(ctx)?;
+    let settings = Settings::from_ctx(ctx)?;
     let Some(cookie) = jar.get(BACKOFFICE_COOKIE) else {
         return Ok(false);
     };
@@ -55,7 +46,7 @@ pub fn is_authenticated(ctx: &AppContext, jar: &CookieJar) -> Result<bool> {
 ///
 /// If the app settings cannot be loaded.
 pub fn session_cookie(ctx: &AppContext) -> Result<Cookie<'static>> {
-    let settings = settings(ctx)?;
+    let settings = Settings::from_ctx(ctx)?;
     Ok(Cookie::build((
         BACKOFFICE_COOKIE,
         session_token(&settings.backoffice_password),

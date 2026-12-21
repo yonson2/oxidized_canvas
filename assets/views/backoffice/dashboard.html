@@ -51,7 +51,7 @@ Backoffice Dashboard
       <div class="art-grid">
         {% for art in recent_arts %}
           <a class="art-card" href="/backoffice/arts/{{ art.id }}">
-            <img src="/img/{{ art.id }}.webp?v={{ art.updated_at | date(format="%s-%f") }}" alt="{{ art.title }}">
+            <img src="/img/{{ art.id }}.webp?v={{ art.updated_at | date(format="%s-%N") }}" alt="{{ art.title }}">
             <h3>#{{ art.id }} · {{ art.title }}</h3>
             <div class="meta">
               <span class="pill">{{ art.created_at | date(format="%Y-%m-%d") }}</span>
@@ -137,7 +137,7 @@ Backoffice Dashboard
     <div class="art-grid">
       {% for mix in recent_mixes %}
         <a class="art-card" href="/backoffice/mixes/{{ mix.id }}">
-          <img src="/mix/img/{{ mix.id }}.webp?v={{ mix.updated_at | date(format="%s-%f") }}" alt="{{ mix.title }}">
+          <img src="/mix/img/{{ mix.id }}.webp?v={{ mix.updated_at | date(format="%s-%N") }}" alt="{{ mix.title }}">
           <h3>#{{ mix.id }} · {{ mix.title }}</h3>
           <p class="muted">{{ mix.prompt | truncate(length=140) }}</p>
           <div class="meta">

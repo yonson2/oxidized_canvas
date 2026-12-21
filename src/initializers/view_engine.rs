@@ -14,6 +14,11 @@ impl Initializer for ViewEngineInitializer {
     }
 
     async fn after_routes(&self, router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter> {
-        Ok(router.layer(Extension(ViewEngine::from(engines::TeraView::build()?))))
+        let engine = engines::TeraView::build_with_post_process(|tera| {
+            tera.register_filter("date", tera_contrib::dates::date);
+            tera.register_filter("urlencode", tera_contrib::urlencode::urlencode);
+            Ok(())
+        })?;
+        Ok(router.layer(Extension(ViewEngine::from(engine))))
     }
 }

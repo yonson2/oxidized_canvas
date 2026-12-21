@@ -13,8 +13,6 @@ impl Task for ReplaceArt {
         }
     }
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        println!("Running `replace_art` task");
-
         let art_id_str = vars.cli_arg("id")?;
 
         let art_id = art_id_str.parse::<i32>().map_err(|e| {
@@ -23,13 +21,10 @@ impl Task for ReplaceArt {
             ))
         })?;
 
-        println!("Attempting to replace art with ID: {art_id}");
+        tracing::info!(art_id, "replacing art");
         let updated_art = art_service::replace_art(ctx, art_id).await?;
 
-        println!(
-            "Successfully replaced art: {} - {}",
-            updated_art.id, updated_art.title
-        );
+        tracing::info!(id = updated_art.id, title = %updated_art.title, "replaced art");
         Ok(())
     }
 }

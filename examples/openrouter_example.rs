@@ -47,10 +47,10 @@ fn save_image(base64_string: &str, filename: &str) {
             let mut file = File::create(filename).expect("Failed to create file");
             file.write_all(&image_bytes)
                 .expect("Failed to write to file");
-            println!("Image saved to {}", filename);
+            println!("Image saved to {filename}");
         }
         Err(e) => {
-            println!("Error decoding base64 string: {}", e);
+            println!("Error decoding base64 string: {e}");
         }
     }
 }

@@ -1,7 +1,6 @@
 pub use super::_entities::mixarts::{self, ActiveModel, Entity, Model};
 use loco_rs::model::ModelResult;
-use sea_orm::FromQueryResult;
-use sea_orm::{ActiveValue, QuerySelect, TransactionTrait, entity::prelude::*};
+use sea_orm::{ActiveValue, QuerySelect, entity::prelude::*};
 pub type Mixarts = Entity;
 
 #[async_trait::async_trait]
@@ -23,26 +22,22 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl super::_entities::mixarts::Model {
-    /// Asynchronously creates the mix-art association.
-    /// database.
+    /// Asynchronously creates the mix-art association. Pass a transaction so
+    /// a failure does not leave some links behind.
     ///
     /// # Errors
     ///
     /// When could not save the art into the DB
-    pub async fn create(db: &DatabaseConnection, params: &MixArtParams) -> ModelResult<()> {
-        let txn = db.begin().await?;
-
-        for art_id in params.art_ids.clone() {
+    pub async fn create<C: ConnectionTrait>(db: &C, params: &MixArtParams) -> ModelResult<()> {
+        for &art_id in &params.art_ids {
             mixarts::ActiveModel {
                 art_id: ActiveValue::set(art_id),
                 mix_id: ActiveValue::set(params.mix_id),
                 ..Default::default()
             }
-            .insert(&txn)
+            .insert(db)
             .await?;
         }
-
-        txn.commit().await?;
 
         Ok(())
     }
@@ -73,7 +68,7 @@ pub struct MixArtParams {
     pub art_ids: Vec<i32>,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct ArtId {
     pub art_id: i32,

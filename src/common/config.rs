@@ -40,8 +40,24 @@ fn load_from_folder(env: &Environment, folder: &Path) -> Result<Config> {
         .map_err(|e| Error::YAMLFile(e, defaults_path.to_string_lossy().to_string()))
 }
 
+#[allow(clippy::needless_pass_by_value, reason = "signature required by Tera")]
+fn get_env(kwargs: tera::Kwargs, _: &tera::State<'_>) -> tera::TeraResult<tera::Value> {
+    let name: String = kwargs.must_get("name")?;
+    match std::env::var(&name) {
+        Ok(value) => Ok(tera::Value::from(value)),
+        Err(_) => kwargs.get::<tera::Value>("default")?.ok_or_else(|| {
+            tera::Error::message(format!(
+                "environment variable `{name}` not found and no `default` was given"
+            ))
+        }),
+    }
+}
+
 fn parse_rendered(content: &str, path: &Path) -> Result<serde_yaml::Value> {
-    let rendered = tera::Tera::one_off(content, &tera::Context::new(), false)
+    let mut tera = tera::Tera::default();
+    tera.register_function("get_env", get_env);
+    let rendered = tera
+        .render_str(content, &tera::Context::new(), false)
         .map_err(|e| Error::Message(format!("Failed to render {}: {e}", path.display())))?;
     serde_yaml::from_str(&rendered)
         .map_err(|e| Error::YAMLFile(e, path.to_string_lossy().to_string()))

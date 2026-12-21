@@ -47,29 +47,6 @@ impl ActiveModelBehavior for super::_entities::arts::ActiveModel {
     }
 }
 
-pub trait ModelVec {
-    fn to_formatted_prompts(&self) -> String;
-    fn to_formatted_titles(&self) -> String;
-}
-
-impl ModelVec for [Model] {
-    fn to_formatted_prompts(&self) -> String {
-        self.iter()
-            .enumerate()
-            .map(|(i, a)| format!(" - Prompt {}: {}", i + 1, a.prompt.as_str()))
-            .collect::<Vec<String>>()
-            .join("\n\n")
-    }
-
-    fn to_formatted_titles(&self) -> String {
-        self.iter()
-            .enumerate()
-            .map(|(i, a)| format!(" - Title {}: {}", i + 1, a.title.as_str()))
-            .collect::<Vec<String>>()
-            .join("\n\n")
-    }
-}
-
 impl super::_entities::arts::Model {
     /// Asynchronously creates an art.
     /// database.
@@ -138,6 +115,7 @@ impl super::_entities::arts::Model {
     pub async fn find_in(db: &DatabaseConnection, ids: Vec<i32>) -> ModelResult<Vec<Self>> {
         let arts = arts::Entity::find()
             .filter(arts::Column::Id.is_in(ids))
+            .order_by_asc(arts::Column::Id)
             .all(db)
             .await?;
 
@@ -169,14 +147,36 @@ impl super::_entities::arts::Model {
     /// # Errors
     ///
     /// When could not find art or DB query error
-    pub async fn find_n_random(db: &DatabaseConnection, n: u64) -> ModelResult<Vec<Self>> {
+    pub async fn find_n_random(
+        db: &DatabaseConnection,
+        n: u64,
+        exclude: &[i32],
+    ) -> ModelResult<Vec<Self>> {
         let arts = arts::Entity::find()
+            .filter(arts::Column::Id.is_not_in(exclude.iter().copied()))
             .order_by(Expr::cust("RANDOM()"), Order::Asc)
             .limit(n)
             .all(db)
             .await?;
 
         Ok(arts)
+    }
+
+    /// finds the n arts whose content changed last (most recent first). A
+    /// regenerated art counts as recent, unlike in [`Self::find_n_latest`].
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
+    pub async fn find_n_recently_updated(
+        db: &DatabaseConnection,
+        n: u64,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(arts::Entity::find()
+            .order_by_desc(arts::Column::UpdatedAt)
+            .limit(n)
+            .all(db)
+            .await?)
     }
 
     /// finds latest n arts ordered by creation date (most recent first)
@@ -344,6 +344,8 @@ impl super::_entities::arts::Model {
     ///
     /// When could not count arts or DB query error
     pub async fn backoffice_stats(db: &DatabaseConnection) -> Result<BackofficeStats, Error> {
+        use sea_orm::ExprTrait;
+
         let now = chrono::Utc::now();
         let total_arts = arts::Entity::find().count(db).await?;
         let total_mixes = mixes::Entity::find().count(db).await?;
@@ -528,31 +530,31 @@ pub struct BackofficeModelStat {
     pub count: i64,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct ArtId {
     pub id: i32,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct ArtImage {
     pub image: String,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct ArtCreatedAt {
     pub created_at: DateTimeWithTimeZone,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct ArtUpdatedAt {
     pub updated_at: DateTimeWithTimeZone,
 }
 
-#[derive(DerivePartialModel, FromQueryResult, Serialize, Deserialize, Debug)]
+#[derive(DerivePartialModel, Serialize, Deserialize, Debug)]
 #[sea_orm(entity = "Entity")]
 pub struct ArtTitleId {
     pub id: i32,

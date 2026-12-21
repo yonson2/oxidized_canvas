@@ -1,4 +1,4 @@
-use loco_rs::prelude::Result;
+use loco_rs::prelude::{AppContext, Error, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Default, Debug)]
@@ -26,5 +26,19 @@ impl Settings {
     /// guaranteed that no bytes were read.
     pub fn from_json(value: &serde_json::Value) -> Result<Self> {
         Ok(serde_json::from_value(value.clone())?)
+    }
+
+    /// `from_ctx` reads the `settings` section of the app configuration.
+    ///
+    /// # Errors
+    ///
+    /// If the section is missing or does not match [`Settings`].
+    pub fn from_ctx(ctx: &AppContext) -> Result<Self> {
+        let value = ctx
+            .config
+            .settings
+            .as_ref()
+            .ok_or_else(|| Error::Message("Missing settings in config".into()))?;
+        Self::from_json(value)
     }
 }

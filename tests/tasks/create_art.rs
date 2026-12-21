@@ -6,6 +6,7 @@ use serial_test::serial;
 
 #[tokio::test]
 #[serial]
+#[ignore = "calls the live, paid OpenRouter and EvoLink APIs"]
 async fn test_can_run_create_art() {
     let boot = boot_test::<App>().await.unwrap();
 

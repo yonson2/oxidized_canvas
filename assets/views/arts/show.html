@@ -8,7 +8,7 @@
 <meta property="og:title" content="{{ item.title }}" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://imaginarygallery.net/{{ item.id }}" />
-<meta property="og:image" content="https://imaginarygallery.net/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%f") }}" />
+<meta property="og:image" content="https://imaginarygallery.net/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%N") }}" />
 <meta name="description" content="{{ item.id}} - {{ item.title }} {{ item.created_at | date(format="%Y-%m-%d") }}">
 <meta name="keywords" content="{{ item.prompt }}">
 
@@ -20,7 +20,7 @@
 <div class="work-figure">
   <h2 class="work-title">{{ item.title }}</h2>
   <div class="frame">
-    <img src="/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%f") }}" alt="{{ item.title }}"/>
+    <img src="/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%N") }}" alt="{{ item.title }}"/>
   </div>
   <p class="placard">
     <span class="accession">#{{ item.id }}</span> · {{ item.created_at | date(format="%Y") }}

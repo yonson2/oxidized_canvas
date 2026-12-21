@@ -3,10 +3,8 @@ use base64::Engine;
 use base64::engine::general_purpose;
 use loco_rs::Error;
 use loco_rs::model::{self, ModelError, ModelResult};
-use sea_orm::FromQueryResult;
 use sea_orm::{
-    ActiveValue, EntityTrait, PaginatorTrait, QueryOrder, QuerySelect, TransactionTrait,
-    entity::prelude::*,
+    ActiveValue, EntityTrait, PaginatorTrait, QueryOrder, QuerySelect, entity::prelude::*,
 };
 pub type Mixes = Entity;
 
@@ -31,28 +29,24 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl super::_entities::mixes::Model {
-    /// Asynchronously creates a mix.
-    /// database.
+    /// Asynchronously creates a mix. Pass a transaction to save it together
+    /// with its source links.
     ///
     /// # Errors
     ///
     /// When could not save the art into the DB
-    pub async fn create(db: &DatabaseConnection, params: &MixParams) -> ModelResult<Self> {
-        let txn = db.begin().await?;
-
-        let art = mixes::ActiveModel {
+    pub async fn create<C: ConnectionTrait>(db: &C, params: &MixParams) -> ModelResult<Self> {
+        let mix = mixes::ActiveModel {
             image: ActiveValue::set(params.image.clone()),
             prompt: ActiveValue::set(params.prompt.clone()),
             title: ActiveValue::set(params.title.clone()),
             model: ActiveValue::set(params.model.clone()),
             ..Default::default()
         }
-        .insert(&txn)
+        .insert(db)
         .await?;
 
-        txn.commit().await?;
-
-        Ok(art)
+        Ok(mix)
     }
 
     /// finds an art an returns just its base64 encoded image
@@ -163,7 +157,7 @@ pub struct BackofficeMixList {
     pub next_page: Option<u64>,
 }
 
-#[derive(DerivePartialModel, FromQueryResult)]
+#[derive(DerivePartialModel)]
 #[sea_orm(entity = "Entity")]
 struct MixImage {
     pub image: String,
