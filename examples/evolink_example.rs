@@ -5,7 +5,7 @@ use oxidized_canvas::services::ai::{evolink_service::EvolinkService, traits::Ima
 
 const EVOLINK_BASE_URL: &str = "https://api.evolink.ai";
 const PLACEHOLDER_KEY: &str = "evolink_api_key_goes_here";
-const MODEL: &str = "mj-v8.1";
+const MODEL: &str = "mj-v8.2";
 
 #[tokio::main]
 async fn main() {
