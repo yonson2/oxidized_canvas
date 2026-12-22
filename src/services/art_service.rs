@@ -158,7 +158,7 @@ async fn rerender_art_image_inner(
     )
     .await;
     let image = img_gen
-        .generate(prompts::unquote(&art_to_replace.prompt))
+        .generate(prompts::strip_wrapping(&art_to_replace.prompt))
         .await
         .map_err(|e| Error::Message(format!("Failed to generate image: {e}")))?;
 
