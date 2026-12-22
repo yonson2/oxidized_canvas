@@ -163,7 +163,7 @@ impl super::_entities::arts::Model {
     }
 
     /// finds the n arts whose content changed last (most recent first). A
-    /// regenerated art counts as recent, unlike in [`Self::find_n_latest`].
+    /// regenerated art counts as recent, unlike in [`Self::find_backoffice_latest`].
     ///
     /// # Errors
     ///
@@ -177,20 +177,6 @@ impl super::_entities::arts::Model {
             .limit(n)
             .all(db)
             .await?)
-    }
-
-    /// finds latest n arts ordered by creation date (most recent first)
-    /// # Errors
-    ///
-    /// When could not find art or DB query error
-    pub async fn find_n_latest(db: &DatabaseConnection, n: u64) -> ModelResult<Vec<Self>> {
-        let arts = arts::Entity::find()
-            .order_by_desc(arts::Column::CreatedAt)
-            .limit(n)
-            .all(db)
-            .await?;
-
-        Ok(arts)
     }
 
     /// finds an art an returns just its base64 encoded image
@@ -306,17 +292,12 @@ impl super::_entities::arts::Model {
         search: Option<&str>,
     ) -> Result<BackofficeArtList, Error> {
         let page = page.max(1);
-        let search = search
-            .map(str::trim)
-            .filter(|term| !term.is_empty())
-            .map(ToOwned::to_owned);
+        let search = search_term(search);
 
-        let mut query = arts::Entity::find().order_by_desc(arts::Column::CreatedAt);
-        if let Some(term) = &search {
-            query = query.filter(backoffice_search_condition(term));
-        }
-
-        let paginator = query.paginate(db, BACKOFFICE_PAGE_SIZE);
+        let paginator = backoffice_list_query(search)
+            .order_by_desc(arts::Column::Id)
+            .into_partial_model::<BackofficeArt>()
+            .paginate(db, BACKOFFICE_PAGE_SIZE);
         let total_items = paginator.num_items().await?;
         let total_pages = paginator.num_pages().await?;
         let current_page = match total_pages {
@@ -330,12 +311,44 @@ impl super::_entities::arts::Model {
             page: current_page,
             total_pages,
             total_items,
-            query: search,
+            query: search.map(ToOwned::to_owned),
             has_previous: current_page > 1,
             has_next: total_pages > 0 && current_page < total_pages,
             previous_page: (current_page > 1).then_some(current_page - 1),
             next_page: (total_pages > 0 && current_page < total_pages).then_some(current_page + 1),
         })
+    }
+
+    /// finds the latest n arts for the backoffice, without their images
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
+    pub async fn find_backoffice_latest(
+        db: &DatabaseConnection,
+        n: u64,
+    ) -> ModelResult<Vec<BackofficeArt>> {
+        Ok(backoffice_list_query(None)
+            .order_by_desc(arts::Column::Id)
+            .limit(n)
+            .into_partial_model::<BackofficeArt>()
+            .all(db)
+            .await?)
+    }
+
+    /// finds one art for the backoffice, without its image
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
+    pub async fn find_backoffice_art(
+        db: &DatabaseConnection,
+        id: i32,
+    ) -> ModelResult<Option<BackofficeArt>> {
+        Ok(arts::Entity::find_by_id(id)
+            .into_partial_model::<BackofficeArt>()
+            .one(db)
+            .await?)
     }
 
     /// collects counters and date bounds for the backoffice dashboard
@@ -450,15 +463,33 @@ impl super::_entities::arts::Model {
         Ok(())
     }
 
-    /// finds the id of the art created just before the given one
+    /// deletes several arts at once and returns how many were removed
+    ///
+    /// # Errors
+    ///
+    /// On DB delete error
+    pub async fn delete_many(db: &DatabaseConnection, ids: &[i32]) -> ModelResult<u64> {
+        let result = arts::Entity::delete_many()
+            .filter(arts::Column::Id.is_in(ids.iter().copied()))
+            .exec(db)
+            .await?;
+        Ok(result.rows_affected)
+    }
+
+    /// finds the id of the art listed just before the given one in the
+    /// backoffice list (newest first), within the same search
     ///
     /// # Errors
     ///
     /// On DB query error
-    pub async fn find_previous_id(db: &DatabaseConnection, id: i32) -> ModelResult<Option<i32>> {
-        Ok(arts::Entity::find()
-            .filter(arts::Column::Id.lt(id))
-            .order_by_desc(arts::Column::Id)
+    pub async fn find_previous_id(
+        db: &DatabaseConnection,
+        id: i32,
+        search: Option<&str>,
+    ) -> ModelResult<Option<i32>> {
+        Ok(backoffice_list_query(search_term(search))
+            .filter(arts::Column::Id.gt(id))
+            .order_by_asc(arts::Column::Id)
             .select_only()
             .column(arts::Column::Id)
             .into_partial_model::<ArtId>()
@@ -467,15 +498,20 @@ impl super::_entities::arts::Model {
             .map(|art| art.id))
     }
 
-    /// finds the id of the art created just after the given one
+    /// finds the id of the art listed just after the given one in the
+    /// backoffice list (newest first), within the same search
     ///
     /// # Errors
     ///
     /// On DB query error
-    pub async fn find_next_id(db: &DatabaseConnection, id: i32) -> ModelResult<Option<i32>> {
-        Ok(arts::Entity::find()
-            .filter(arts::Column::Id.gt(id))
-            .order_by_asc(arts::Column::Id)
+    pub async fn find_next_id(
+        db: &DatabaseConnection,
+        id: i32,
+        search: Option<&str>,
+    ) -> ModelResult<Option<i32>> {
+        Ok(backoffice_list_query(search_term(search))
+            .filter(arts::Column::Id.lt(id))
+            .order_by_desc(arts::Column::Id)
             .select_only()
             .column(arts::Column::Id)
             .into_partial_model::<ArtId>()
@@ -500,7 +536,7 @@ pub struct ArtUpdateParams {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct BackofficeArtList {
-    pub items: Vec<Model>,
+    pub items: Vec<BackofficeArt>,
     pub page: u64,
     pub total_pages: u64,
     pub total_items: u64,
@@ -509,6 +545,20 @@ pub struct BackofficeArtList {
     pub has_next: bool,
     pub previous_page: Option<u64>,
     pub next_page: Option<u64>,
+}
+
+/// `BackofficeArt` is an art without its image: the backoffice lists and
+/// edits arts, and loads each image through its own URL.
+#[derive(DerivePartialModel, Serialize, Deserialize, Debug, Clone)]
+#[sea_orm(entity = "Entity")]
+pub struct BackofficeArt {
+    pub id: i32,
+    pub uuid: Uuid,
+    pub title: String,
+    pub prompt: String,
+    pub model: Option<String>,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -569,6 +619,21 @@ impl From<arts::Model> for ArtTitleId {
             title: value.title,
             updated_at: value.updated_at,
         }
+    }
+}
+
+fn search_term(search: Option<&str>) -> Option<&str> {
+    search.map(str::trim).filter(|term| !term.is_empty())
+}
+
+/// The backoffice lists arts newest first. It orders them by id, which grows
+/// with the creation time, so that the list and the previous / next links
+/// of a detail page use one order.
+fn backoffice_list_query(search: Option<&str>) -> Select<Entity> {
+    let query = arts::Entity::find();
+    match search {
+        Some(term) => query.filter(backoffice_search_condition(term)),
+        None => query,
     }
 }
 

@@ -1,60 +1,72 @@
 {% extends "backoffice/base.html" %}
 
-{% block title %}
-Backoffice Library
-{% endblock title %}
+{% block title %}{% if page.query %}Search “{{ page.query }}” in the arts{% else %}Arts{% endif %}{% if page.total_pages > 1 %} (page {{ page.page }} of {{ page.total_pages }}){% endif %}{% endblock title %}
+
+{% block arts_current %}page{% endblock arts_current %}
 
 {% block content %}
-<section class="panel">
-  <div class="panel-body">
-    <div class="section-heading">
-      <div>
-        <h1 class="section-title">Artwork library</h1>
-        <p>{{ page.total_items }} result{% if page.total_items != 1 %}s{% endif %} across the full archive.</p>
-      </div>
-    </div>
+{% set pager_path = "/backoffice/arts" %}
 
-    <form method="get" action="/backoffice/arts" class="search-row" style="margin-bottom: 20px;">
-      <input type="search" name="q" value="{{ page.query | default(value="") }}" placeholder="Search by id, title, prompt, or model">
-      <button class="button button-accent" type="submit">Search</button>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Arts</h1>
+    <p class="page-sub">
       {% if page.query %}
-        <a class="button" href="/backoffice/arts">Clear</a>
+        {{ page.total_items }} result{% if page.total_items != 1 %}s{% endif %} for “{{ page.query }}”
+      {% else %}
+        {{ page.total_items }} art{% if page.total_items != 1 %}s{% endif %}, newest first
       {% endif %}
-    </form>
-
-    <div class="art-grid">
-      {% for art in page.items %}
-        <a class="art-card" href="/backoffice/arts/{{ art.id }}">
-          <img src="/img/{{ art.id }}.webp?v={{ art.updated_at | date(format="%s-%N") }}" alt="{{ art.title }}">
-          <h3>#{{ art.id }} · {{ art.title }}</h3>
-          <p class="muted">{{ art.prompt | truncate(length=140) }}</p>
-          <div class="meta">
-            <span class="pill">{{ art.created_at | date(format="%Y-%m-%d") }}</span>
-            <span class="pill">{{ art.model | default(value="unknown model") }}</span>
-          </div>
-        </a>
-      {% endfor %}
-    </div>
-
-    <div class="pager" style="margin-top: 22px; justify-content: space-between;">
-      <span class="muted">Page {{ page.page }} of {{ page.total_pages | default(value=1) }}</span>
-      <div class="actions">
-        {% if page.previous_page %}
-          {% if page.query %}
-            <a class="button" href="/backoffice/arts?page={{ page.previous_page }}&q={{ page.query | urlencode }}">Previous</a>
-          {% else %}
-            <a class="button" href="/backoffice/arts?page={{ page.previous_page }}">Previous</a>
-          {% endif %}
-        {% endif %}
-        {% if page.next_page %}
-          {% if page.query %}
-            <a class="button" href="/backoffice/arts?page={{ page.next_page }}&q={{ page.query | urlencode }}">Next</a>
-          {% else %}
-            <a class="button" href="/backoffice/arts?page={{ page.next_page }}">Next</a>
-          {% endif %}
-        {% endif %}
-      </div>
-    </div>
+    </p>
   </div>
-</section>
+</div>
+
+<div class="flash" role="status">{{ notice | default(value="") }}</div>
+
+<form method="get" action="/backoffice/arts" class="search" role="search">
+  <label class="visually-hidden" for="search">Search the arts by id, title, prompt or model</label>
+  <input type="search" id="search" name="q" value="{{ page.query | default(value="") }}" placeholder="Id, title, prompt or model">
+  <button class="btn" type="submit">Search</button>
+  {% if page.query %}
+    <a class="btn" href="/backoffice/arts">Clear</a>
+  {% endif %}
+</form>
+
+{% if page.total_items == 0 %}
+  <div class="empty">
+    {% if page.query %}
+      <h2>No art matches “{{ page.query }}”</h2>
+      <p>Try fewer words, or a different word. The search reads the id, the title, the prompt and the model.</p>
+      <a class="btn" href="/backoffice/arts">Show all arts</a>
+    {% else %}
+      <h2>No arts yet</h2>
+      <p>Each art that the Gallery generates shows here. Then you can edit, regenerate or delete it.</p>
+    {% endif %}
+  </div>
+{% else %}
+  {% set pager_label = "Pagination, top" %}
+  {% include "backoffice/_pager.html" %}
+
+  <form method="post" action="/backoffice/arts/bulk-delete{{ list_query }}" id="bulk-form"
+        data-confirm-title="Delete the selected arts?"
+        data-confirm-body="The selected arts are removed from the Gallery. You cannot undo this."
+        data-confirm-action="Delete" data-confirm-danger>
+    {% set selectable = true %}
+    <ul class="thumb-grid">
+      {% for art in page.items %}
+        {% set lazy = loop.index > 8 %}
+        {% include "backoffice/_art_card.html" %}
+      {% endfor %}
+    </ul>
+
+    <div class="bulk-bar" data-count="0">
+      <span class="bulk-count" id="bulk-count" role="status">Select arts to delete them</span>
+      <button class="btn js-only" type="button" id="bulk-all">Select all on page</button>
+      <button class="btn js-only" type="button" id="bulk-none">Clear</button>
+      <button class="btn btn-danger" type="submit">Delete selected</button>
+    </div>
+  </form>
+
+  {% set pager_label = "Pagination" %}
+  {% include "backoffice/_pager.html" %}
+{% endif %}
 {% endblock content %}

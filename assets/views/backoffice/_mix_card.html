@@ -1,0 +1,7 @@
+<li class="card" id="mix-{{ mix.id }}">
+  <a class="card-link" href="/backoffice/mixes/{{ mix.id }}{{ list_query | default(value="") }}">
+    <img class="card-thumb" src="/backoffice/mixes/{{ mix.id }}/thumb?v={{ mix.updated_at | date(format="%s-%N") }}" alt="" width="480" height="480" decoding="async"{% if lazy %} loading="lazy"{% endif %}>
+    <span class="card-title"><span class="card-id">#{{ mix.id }}</span> {{ mix.title }}</span>
+    <span class="card-meta">{{ mix.created_at | date(format="%Y-%m-%d") }} · {{ mix.model }}</span>
+  </a>
+</li>

@@ -1,233 +1,81 @@
 {% extends "backoffice/base.html" %}
 
-{% block title %}
-Edit Art #{{ item.id }}
-{% endblock title %}
-
-{% block head %}
-<script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
-{% endblock head %}
+{% block title %}{% if error %}Error: {% endif %}Art #{{ item.id }}, {{ item.title }}{% endblock title %}
 
 {% block content %}
-<div id="replace-status" class="notice"{% if not notice %} style="display:none;"{% endif %}>{{ notice | default(value="") }}</div>
+{% set kind = "art" %}
+{% set item_path = "/backoffice/arts/" ~ item.id %}
+
+<div class="crumbs">
+  <a href="/backoffice/arts{{ list_query }}#art-{{ item.id }}"><span aria-hidden="true">←&nbsp;</span>Back to the arts</a>
+  <nav class="crumbs-step" aria-label="Previous and next art">
+    {% if previous_id %}
+      <a rel="prev" href="/backoffice/arts/{{ previous_id }}{{ list_query }}">Previous</a>
+    {% endif %}
+    {% if next_id %}
+      <a rel="next" href="/backoffice/arts/{{ next_id }}{{ list_query }}">Next</a>
+    {% endif %}
+  </nav>
+</div>
+
+<div class="page-head">
+  <div>
+    <p class="label">Art #{{ item.id }}</p>
+    <h1 class="page-title">{{ item.title | default(value="Untitled", boolean=true) }}</h1>
+  </div>
+</div>
+
+<div class="flash" role="status">{{ notice | default(value="") }}</div>
 {% if error %}
-  <div class="error">{{ error }}</div>
+  <div class="flash flash-error" role="alert"><strong>There is a problem.</strong> {{ error }}</div>
 {% endif %}
 
-<section class="split-grid">
-  <article class="panel">
-    <div class="panel-body">
-      <div class="section-heading">
-        <div>
-          <span class="eyebrow">Art #{{ item.id }}</span>
-          <h1 class="section-title">{{ item.title }}</h1>
-          <p>Inspect the generated output and update the stored metadata without leaving the archive.</p>
-        </div>
-        <div class="actions">
-          <a class="button" href="/{{ item.id }}" target="_blank" rel="noreferrer">Open public page</a>
-          {% if previous_id %}
-            <a class="button" href="/backoffice/arts/{{ previous_id }}">Previous</a>
-          {% endif %}
-          {% if next_id %}
-            <a class="button" href="/backoffice/arts/{{ next_id }}">Next</a>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="art-frame">
-        <img src="/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%N") }}" alt="{{ item.title }}">
-      </div>
-
-      <div class="meta" style="margin-top: 18px;">
-        <span class="pill">Created {{ item.created_at | date(format="%Y-%m-%d") }}</span>
-        <span class="pill">Updated {{ item.updated_at | date(format="%Y-%m-%d") }}</span>
-        <span class="pill">{{ item.model | default(value="unknown model") }}</span>
-        <span class="pill">UUID {{ item.uuid }}</span>
-      </div>
+<div class="detail" data-regen data-regen-subscribe="subscribe-art-replace" data-regen-event="art-replace-progress"
+     data-regen-uuid="{{ item.uuid }}" data-status-url="{{ item_path }}/status" data-version="{{ version }}">
+  <div class="detail-art">
+    <div class="frame">
+      <img src="/img/{{ item.id }}.webp?v={{ version }}" alt="{{ item.title }}">
     </div>
-  </article>
+    <dl class="facts">
+      <div><dt>Created</dt><dd>{{ item.created_at | date(format="%Y-%m-%d %H:%M") }}</dd></div>
+      <div><dt>Changed</dt><dd>{{ item.updated_at | date(format="%Y-%m-%d %H:%M") }}</dd></div>
+      <div><dt>Model</dt><dd>{% if item.model %}{{ item.model }}{% else %}Not recorded{% endif %}</dd></div>
+      <div><dt>UUID</dt><dd>{{ item.uuid }}</dd></div>
+      <div><dt>Gallery</dt><dd><a href="/{{ item.id }}" target="_blank" rel="noreferrer">Open the public page<span class="visually-hidden"> (opens in a new tab)</span> <span aria-hidden="true">↗</span></a></dd></div>
+    </dl>
+  </div>
 
-  <article class="panel">
-    <div class="panel-body">
-      <div class="section-heading">
-        <div>
-          <h2 class="section-title">Metadata</h2>
-          <p>Save direct edits or regenerate the piece with the existing replacement flow.</p>
-        </div>
-      </div>
-
-      <form method="post" action="/backoffice/arts/{{ item.id }}">
+  <div class="detail-panel">
+    <section class="section" aria-labelledby="edit-title">
+      <h2 class="section-title" id="edit-title">Edit</h2>
+      <form class="action" id="edit-form" method="post" action="{{ item_path }}{{ list_query }}"{% if error %} data-unsaved{% endif %}>
         <div class="field">
           <label for="title">Title</label>
-          <input id="title" name="title" type="text" value="{{ item.title }}">
-        </div>
-
-        <div class="field">
-          <label for="model">Model</label>
-          <input id="model" name="model" type="text" value="{{ item.model | default(value="") }}" placeholder="openai, bfl, google, etc.">
+          <input id="title" name="title" type="text" value="{{ item.title }}" required{% if not item.title %} aria-invalid="true" aria-describedby="title-error"{% endif %}>
+          {% if not item.title %}<p class="field-error" id="title-error">Enter a title.</p>{% endif %}
         </div>
 
         <div class="field">
           <label for="prompt">Prompt</label>
-          <textarea id="prompt" name="prompt">{{ item.prompt }}</textarea>
+          <textarea id="prompt" name="prompt" required{% if not item.prompt %} aria-invalid="true" aria-describedby="prompt-error"{% endif %}>{{ item.prompt }}</textarea>
+          {% if not item.prompt %}<p class="field-error" id="prompt-error">Enter a prompt.</p>{% endif %}
         </div>
 
-        <div class="actions">
-          <button class="button button-accent" type="submit">Save Changes</button>
+        <div class="field">
+          <label for="model">Model</label>
+          <input id="model" name="model" type="text" value="{{ item.model | default(value="") }}" aria-describedby="model-hint">
+          <p class="field-hint" id="model-hint">The model that made the image. A regeneration sets it.</p>
         </div>
+
+        <button class="btn btn-primary" type="submit">Save changes</button>
       </form>
+    </section>
 
-      <form method="post" action="/backoffice/arts/{{ item.id }}/rerender" class="regeneration-form" style="margin-top: 18px;">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Regenerate image only</h3>
-          <p class="muted">Keep the saved title and prompt, but render a fresh image. The stored model is updated when the render completes.</p>
-          <div class="regen-fields">
-            <div class="field">
-              <label for="rerender-image-model">Image model</label>
-              <select id="rerender-image-model" name="image_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in image_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-          <button class="button button-accent regeneration-button" type="submit" data-idle-label="Regenerate Image Only" data-pending-label="Rendering New Image...">Regenerate Image Only</button>
-        </div>
-      </form>
-
-      <form method="post" action="/backoffice/arts/{{ item.id }}/replace" class="regeneration-form" style="margin-top: 18px;">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Regenerate prompt, title, and image</h3>
-          <p class="muted">This starts the full replacement pipeline in the background, then updates the image, prompt, title, model, and timestamp while keeping the same art id.</p>
-          <div class="regen-fields">
-            <div class="field">
-              <label for="replace-text-model">Text model</label>
-              <select id="replace-text-model" name="text_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in text_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="field">
-              <label for="replace-image-model">Image model</label>
-              <select id="replace-image-model" name="image_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in image_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-          <button class="button button-danger regeneration-button" type="submit" data-idle-label="Start Full Regeneration" data-pending-label="Running Full Regeneration...">Start Full Regeneration</button>
-        </div>
-      </form>
-
-      <form method="post" action="/backoffice/arts/{{ item.id }}/delete" style="margin-top: 18px;">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Delete this art</h3>
-          <p class="muted">This permanently removes the art from the gallery. Any mix links referencing it are removed automatically.</p>
-          <button class="button button-danger" type="submit" onclick="return confirm('Delete this art permanently?');">Delete Art</button>
-        </div>
-      </form>
-    </div>
-  </article>
-</section>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  const forms = Array.from(document.querySelectorAll('.regeneration-form'));
-  const buttons = Array.from(document.querySelectorAll('.regeneration-button'));
-  const status = document.getElementById('replace-status');
-  const artUuid = '{{ item.uuid }}';
-  const socket = window.io ? window.io() : null;
-  let subscribed = false;
-
-  function setButtonsDisabled(disabled) {
-    buttons.forEach(function(button) {
-      button.disabled = disabled;
-      if (!disabled) {
-        button.textContent = button.dataset.idleLabel;
-      }
-    });
-  }
-
-  function setStatus(message, isError) {
-    status.style.display = 'block';
-    status.className = isError ? 'error' : 'notice';
-    status.textContent = message;
-  }
-
-  function subscribeToProgress() {
-    if (subscribed || !socket) {
-      return;
-    }
-
-    subscribed = true;
-    if (socket.connected) {
-      socket.emit('subscribe-art-replace', artUuid);
-      return;
-    }
-
-    socket.once('connect', function() {
-      socket.emit('subscribe-art-replace', artUuid);
-    });
-  }
-
-  if (socket) {
-    socket.on('art-replace-progress', function(update) {
-      setStatus(update.message, update.failed);
-
-      if (update.failed) {
-        setButtonsDisabled(false);
-        window.history.replaceState({}, '', window.location.pathname);
-        return;
-      }
-
-      if (update.done) {
-        window.setTimeout(function() {
-          window.location.href = window.location.pathname;
-        }, 900);
-      }
-    });
-  }
-
-  if (new URLSearchParams(window.location.search).has('queued')) {
-    subscribeToProgress();
-  }
-
-  forms.forEach(function(form) {
-    form.addEventListener('submit', function(event) {
-      event.preventDefault();
-      const button = form.querySelector('.regeneration-button');
-
-      setButtonsDisabled(true);
-      button.textContent = button.dataset.pendingLabel;
-      setStatus('Regeneration started. Live updates will appear here.', false);
-      subscribeToProgress();
-
-      fetch(form.action, {
-        method: 'POST',
-        headers: {
-          'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: new URLSearchParams(new FormData(form))
-      })
-        .then(function(response) {
-          if (!response.ok) {
-            throw new Error('Unable to start regeneration');
-          }
-
-          window.history.replaceState({}, '', window.location.pathname + '?queued=1');
-        })
-        .catch(function(error) {
-          setButtonsDisabled(false);
-          setStatus('The regeneration could not be started.', true);
-          console.error(error);
-        });
-    });
-  });
-});
-</script>
+    {% include "backoffice/_regen.html" %}
+  </div>
+</div>
 {% endblock content %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.8.3/socket.io.min.js" defer></script>
+{% endblock scripts %}

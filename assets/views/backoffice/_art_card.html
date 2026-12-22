@@ -1,0 +1,13 @@
+<li class="card" id="art-{{ art.id }}">
+  <a class="card-link" href="/backoffice/arts/{{ art.id }}{{ list_query | default(value="") }}">
+    <img class="card-thumb" src="/backoffice/arts/{{ art.id }}/thumb?v={{ art.updated_at | date(format="%s-%N") }}" alt="" width="480" height="480" decoding="async"{% if lazy %} loading="lazy"{% endif %}>
+    <span class="card-title"><span class="card-id">#{{ art.id }}</span> {{ art.title }}</span>
+    <span class="card-meta">{{ art.created_at | date(format="%Y-%m-%d") }}{% if art.model %} · {{ art.model }}{% endif %}</span>
+  </a>
+  {% if selectable | default(value=false) %}
+    <label class="card-check">
+      <input type="checkbox" name="ids" value="{{ art.id }}">
+      <span class="visually-hidden">Select art #{{ art.id }}, {{ art.title }}</span>
+    </label>
+  {% endif %}
+</li>

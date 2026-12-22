@@ -1,0 +1,22 @@
+{% if page.total_pages > 1 %}
+<nav class="pager" aria-label="{{ pager_label }}">
+  <span>Page {{ page.page }} of {{ page.total_pages }}</span>
+  <ul>
+    {% if page.previous_page %}
+      <li><a rel="prev" href="{{ pager_path }}?page={{ page.previous_page }}{% if page.query %}&q={{ page.query | urlencode }}{% endif %}">Previous<span class="visually-hidden"> page</span></a></li>
+    {% endif %}
+    {% for link in page_links %}
+      {% if link is none %}
+        <li class="pager-gap" aria-hidden="true">…</li>
+      {% elif link == page.page %}
+        <li><span class="pager-current" aria-current="page"><span class="visually-hidden">Page </span>{{ link }}</span></li>
+      {% else %}
+        <li><a href="{{ pager_path }}?page={{ link }}{% if page.query %}&q={{ page.query | urlencode }}{% endif %}"><span class="visually-hidden">Page </span>{{ link }}</a></li>
+      {% endif %}
+    {% endfor %}
+    {% if page.next_page %}
+      <li><a rel="next" href="{{ pager_path }}?page={{ page.next_page }}{% if page.query %}&q={{ page.query | urlencode }}{% endif %}">Next<span class="visually-hidden"> page</span></a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}

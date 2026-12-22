@@ -79,20 +79,6 @@ impl super::_entities::mixes::Model {
         Ok(img)
     }
 
-    /// finds the latest n mixes ordered by creation date (most recent first)
-    ///
-    /// # Errors
-    ///
-    /// When could not find mixes or DB query error
-    pub async fn find_n_latest(db: &DatabaseConnection, n: u64) -> ModelResult<Vec<Self>> {
-        mixes::Entity::find()
-            .order_by_desc(mixes::Column::CreatedAt)
-            .limit(n)
-            .all(db)
-            .await
-            .map_err(Into::into)
-    }
-
     /// finds a paginated page of mixes for the backoffice list
     ///
     /// # Errors
@@ -104,7 +90,8 @@ impl super::_entities::mixes::Model {
     ) -> Result<BackofficeMixList, Error> {
         let page = page.max(1);
         let paginator = mixes::Entity::find()
-            .order_by_desc(mixes::Column::CreatedAt)
+            .order_by_desc(mixes::Column::Id)
+            .into_partial_model::<BackofficeMix>()
             .paginate(db, BACKOFFICE_PAGE_SIZE);
         let total_items = paginator.num_items().await?;
         let total_pages = paginator.num_pages().await?;
@@ -122,6 +109,38 @@ impl super::_entities::mixes::Model {
             previous_page: (current_page > 1).then_some(current_page - 1),
             next_page: (total_pages > 0 && current_page < total_pages).then_some(current_page + 1),
         })
+    }
+
+    /// finds the latest n mixes for the backoffice, without their images
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
+    pub async fn find_backoffice_latest(
+        db: &DatabaseConnection,
+        n: u64,
+    ) -> ModelResult<Vec<BackofficeMix>> {
+        Ok(mixes::Entity::find()
+            .order_by_desc(mixes::Column::Id)
+            .limit(n)
+            .into_partial_model::<BackofficeMix>()
+            .all(db)
+            .await?)
+    }
+
+    /// finds one mix for the backoffice, without its image
+    ///
+    /// # Errors
+    ///
+    /// On DB query error
+    pub async fn find_backoffice_mix(
+        db: &DatabaseConnection,
+        id: i32,
+    ) -> ModelResult<Option<BackofficeMix>> {
+        Ok(mixes::Entity::find_by_id(id)
+            .into_partial_model::<BackofficeMix>()
+            .one(db)
+            .await?)
     }
 
     /// deletes a mix by its id
@@ -147,9 +166,22 @@ pub struct MixParams {
     pub model: String,
 }
 
+/// `BackofficeMix` is a mix without its image.
+#[derive(DerivePartialModel, serde::Serialize, serde::Deserialize, Debug, Clone)]
+#[sea_orm(entity = "Entity")]
+pub struct BackofficeMix {
+    pub id: i32,
+    pub uuid: Uuid,
+    pub title: String,
+    pub prompt: String,
+    pub model: String,
+    pub created_at: DateTimeWithTimeZone,
+    pub updated_at: DateTimeWithTimeZone,
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct BackofficeMixList {
-    pub items: Vec<mixes::Model>,
+    pub items: Vec<BackofficeMix>,
     pub page: u64,
     pub total_pages: u64,
     pub total_items: u64,

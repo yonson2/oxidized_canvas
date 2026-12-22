@@ -1,221 +1,66 @@
 {% extends "backoffice/base.html" %}
 
-{% block title %}
-Mix #{{ item.id }}
-{% endblock title %}
-
-{% block head %}
-<script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
-{% endblock head %}
+{% block title %}{% if error %}Error: {% endif %}Mix #{{ item.id }}, {{ item.title }}{% endblock title %}
 
 {% block content %}
-<div id="replace-status" class="notice"{% if not notice %} style="display:none;"{% endif %}>{{ notice | default(value="") }}</div>
+{% set kind = "mix" %}
+{% set item_path = "/backoffice/mixes/" ~ item.id %}
+
+<div class="crumbs">
+  <a href="/backoffice/mixes{{ list_query }}#mix-{{ item.id }}"><span aria-hidden="true">←&nbsp;</span>Back to the mixes</a>
+</div>
+
+<div class="page-head">
+  <div>
+    <p class="label">Mix #{{ item.id }}</p>
+    <h1 class="page-title">{{ item.title }}</h1>
+  </div>
+</div>
+
+<div class="flash" role="status">{{ notice | default(value="") }}</div>
 {% if error %}
-  <div class="error">{{ error }}</div>
+  <div class="flash flash-error" role="alert"><strong>There is a problem.</strong> {{ error }}</div>
 {% endif %}
 
-<section class="split-grid">
-  <article class="panel">
-    <div class="panel-body">
-      <div class="section-heading">
-        <div>
-          <span class="eyebrow">Mix #{{ item.id }}</span>
-          <h1 class="section-title">{{ item.title }}</h1>
-          <p>Inspect the generated mix and review which artworks were combined to create it.</p>
-        </div>
-        <div class="actions">
-          <a class="button" href="/mix/{{ item.id }}" target="_blank" rel="noreferrer">Open public mix page</a>
-          <a class="button" href="/backoffice/mixes">Back to mixes</a>
-        </div>
-      </div>
-
-      <div class="art-frame">
-        <img src="/mix/img/{{ item.id }}.webp?v={{ item.updated_at | date(format="%s-%N") }}" alt="{{ item.title }}">
-      </div>
-
-      <div class="meta" style="margin-top: 18px;">
-        <span class="pill">Created {{ item.created_at | date(format="%Y-%m-%d") }}</span>
-        <span class="pill">Updated {{ item.updated_at | date(format="%Y-%m-%d") }}</span>
-        <span class="pill">{{ item.model }}</span>
-        <span class="pill">UUID {{ item.uuid }}</span>
-      </div>
+<div class="detail" data-regen data-regen-subscribe="subscribe-mix-replace" data-regen-event="mix-replace-progress"
+     data-regen-uuid="{{ item.uuid }}" data-status-url="{{ item_path }}/status" data-version="{{ version }}">
+  <div class="detail-art">
+    <div class="frame">
+      <img src="/mix/img/{{ item.id }}.webp?v={{ version }}" alt="{{ item.title }}">
     </div>
-  </article>
+    <dl class="facts">
+      <div><dt>Created</dt><dd>{{ item.created_at | date(format="%Y-%m-%d %H:%M") }}</dd></div>
+      <div><dt>Changed</dt><dd>{{ item.updated_at | date(format="%Y-%m-%d %H:%M") }}</dd></div>
+      <div><dt>Model</dt><dd>{{ item.model }}</dd></div>
+      <div><dt>UUID</dt><dd>{{ item.uuid }}</dd></div>
+      <div><dt>Gallery</dt><dd><a href="/mix/{{ item.id }}" target="_blank" rel="noreferrer">Open the public page<span class="visually-hidden"> (opens in a new tab)</span> <span aria-hidden="true">↗</span></a></dd></div>
+    </dl>
+  </div>
 
-  <article class="panel">
-    <div class="panel-body">
-      <div class="section-heading">
-        <div>
-          <h2 class="section-title">Mixed from</h2>
-          <p>These artworks were used as the source set for this mix.</p>
-        </div>
-      </div>
-
-      <div class="info-card" style="margin-bottom: 18px;">
-        <h3 style="margin-top: 0;">Source artworks</h3>
-        <div class="meta">
+  <div class="detail-panel">
+    <section class="section" aria-labelledby="sources-title">
+      <h2 class="section-title" id="sources-title">Mixed from</h2>
+      {% if art_ids | length == 0 %}
+        <p>The source arts of this mix were deleted.</p>
+      {% else %}
+        <ul class="chips">
           {% for id in art_ids %}
-            <a class="pill" href="/backoffice/arts/{{ id }}">Art #{{ id }}</a>
+            <li><a href="/backoffice/arts/{{ id }}">Art #{{ id }}</a></li>
           {% endfor %}
-        </div>
-      </div>
+        </ul>
+      {% endif %}
+    </section>
 
-      <div class="info-card" style="margin-bottom: 18px;">
-        <h3 style="margin-top: 0;">Prompt</h3>
-        <p class="muted" style="white-space: pre-wrap; line-height: 1.6;">{{ item.prompt }}</p>
-      </div>
+    <section class="section" aria-labelledby="prompt-title">
+      <h2 class="section-title" id="prompt-title">Prompt</h2>
+      <p class="prose">{{ item.prompt }}</p>
+    </section>
 
-      <form method="post" action="/backoffice/mixes/{{ item.id }}/rerender" class="regeneration-form" style="margin-bottom: 18px;">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Regenerate image only</h3>
-          <p class="muted">Keep the saved prompt and title, but render a fresh mix image. The stored model is updated when the render completes.</p>
-          <div class="regen-fields">
-            <div class="field">
-              <label for="mix-rerender-image-model">Image model</label>
-              <select id="mix-rerender-image-model" name="image_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in image_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-          <button class="button button-accent regeneration-button" type="submit" data-idle-label="Regenerate Image Only" data-pending-label="Rendering New Image...">Regenerate Image Only</button>
-        </div>
-      </form>
-
-      <form method="post" action="/backoffice/mixes/{{ item.id }}/replace" class="regeneration-form" style="margin-bottom: 18px;">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Regenerate prompt, title, and image</h3>
-          <p class="muted">This rebuilds the prompt and title from the same source artworks, renders a new image, then updates the mix in place while keeping the same id.</p>
-          <div class="regen-fields">
-            <div class="field">
-              <label for="mix-replace-text-model">Text model</label>
-              <select id="mix-replace-text-model" name="text_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in text_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="field">
-              <label for="mix-replace-image-model">Image model</label>
-              <select id="mix-replace-image-model" name="image_model">
-                <option value="">Random draw from the configured pool</option>
-                {% for model in image_models %}
-                  <option value="{{ model }}">{{ model }}</option>
-                {% endfor %}
-              </select>
-            </div>
-          </div>
-          <button class="button button-danger regeneration-button" type="submit" data-idle-label="Start Full Regeneration" data-pending-label="Running Full Regeneration...">Start Full Regeneration</button>
-        </div>
-      </form>
-
-      <form method="post" action="/backoffice/mixes/{{ item.id }}/delete">
-        <div class="info-card">
-          <h3 style="margin-top: 0;">Delete this mix</h3>
-          <p class="muted">This permanently removes the mix from the archive. Any join rows in `mixarts` are removed automatically.</p>
-          <button class="button button-danger" type="submit" onclick="return confirm('Delete this mix permanently?');">Delete Mix</button>
-        </div>
-      </form>
-    </div>
-  </article>
-</section>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  const forms = Array.from(document.querySelectorAll('.regeneration-form'));
-  const buttons = Array.from(document.querySelectorAll('.regeneration-button'));
-  const status = document.getElementById('replace-status');
-  const mixUuid = '{{ item.uuid }}';
-  const socket = window.io ? window.io() : null;
-  let subscribed = false;
-
-  function setButtonsDisabled(disabled) {
-    buttons.forEach(function(button) {
-      button.disabled = disabled;
-      if (!disabled) {
-        button.textContent = button.dataset.idleLabel;
-      }
-    });
-  }
-
-  function setStatus(message, isError) {
-    status.style.display = 'block';
-    status.className = isError ? 'error' : 'notice';
-    status.textContent = message;
-  }
-
-  function subscribeToProgress() {
-    if (subscribed || !socket) {
-      return;
-    }
-
-    subscribed = true;
-    if (socket.connected) {
-      socket.emit('subscribe-mix-replace', mixUuid);
-      return;
-    }
-
-    socket.once('connect', function() {
-      socket.emit('subscribe-mix-replace', mixUuid);
-    });
-  }
-
-  if (socket) {
-    socket.on('mix-replace-progress', function(update) {
-      setStatus(update.message, update.failed);
-
-      if (update.failed) {
-        setButtonsDisabled(false);
-        window.history.replaceState({}, '', window.location.pathname);
-        return;
-      }
-
-      if (update.done) {
-        window.setTimeout(function() {
-          window.location.href = window.location.pathname;
-        }, 900);
-      }
-    });
-  }
-
-  if (new URLSearchParams(window.location.search).has('queued')) {
-    subscribeToProgress();
-  }
-
-  forms.forEach(function(form) {
-    form.addEventListener('submit', function(event) {
-      event.preventDefault();
-      const button = form.querySelector('.regeneration-button');
-
-      setButtonsDisabled(true);
-      button.textContent = button.dataset.pendingLabel;
-      setStatus('Regeneration started. Live updates will appear here.', false);
-      subscribeToProgress();
-
-      fetch(form.action, {
-        method: 'POST',
-        headers: {
-          'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: new URLSearchParams(new FormData(form))
-      })
-        .then(function(response) {
-          if (!response.ok) {
-            throw new Error('Unable to start regeneration');
-          }
-
-          window.history.replaceState({}, '', window.location.pathname + '?queued=1');
-        })
-        .catch(function(error) {
-          setButtonsDisabled(false);
-          setStatus('The regeneration could not be started.', true);
-          console.error(error);
-        });
-    });
-  });
-});
-</script>
+    {% include "backoffice/_regen.html" %}
+  </div>
+</div>
 {% endblock content %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.8.3/socket.io.min.js" defer></script>
+{% endblock scripts %}

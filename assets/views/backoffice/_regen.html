@@ -1,0 +1,74 @@
+<section class="section" aria-labelledby="regenerate-title">
+  <h2 class="section-title" id="regenerate-title">Regenerate</h2>
+
+  <div class="job" id="job" data-state="{% if regenerating %}running{% else %}idle{% endif %}">
+    <div class="job-head">
+      <strong id="job-title">Regeneration in progress</strong>
+      <span class="job-elapsed" id="job-elapsed"></span>
+    </div>
+    <p class="job-message" id="job-message" role="status">{% if regenerating %}A regeneration is in progress for this {{ kind }}.{% endif %}</p>
+    <p class="job-alert" id="job-alert" role="alert"></p>
+    <div class="job-bar" aria-hidden="true"></div>
+    <p class="job-hint" id="job-hint">The job runs on the server and can take 1 to 2 minutes. You can leave this page. Reload it to see the result.</p>
+  </div>
+
+  <form class="action regen-form" id="rerender-form" method="post" action="{{ item_path }}/rerender{{ list_query }}"
+        data-confirm-title="Render a new image for {{ kind }} #{{ item.id }}?"
+        data-confirm-body="The new image replaces the current image. The title and the prompt stay. You cannot undo this."
+        data-confirm-action="Render new image">
+    <h3>New image only</h3>
+    <p>Keeps the saved title and prompt. Renders a new image, which replaces the current one.</p>
+    <div class="action-row">
+      <div class="field">
+        <label for="rerender-image-model">Image model</label>
+        <select id="rerender-image-model" name="image_model">
+          <option value="">Random from the pool</option>
+          {% for model in image_models %}
+            <option value="{{ model }}">{{ model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit"{% if regenerating %} aria-disabled="true"{% endif %}>Render new image</button>
+    </div>
+  </form>
+
+  <form class="action regen-form" id="replace-form" method="post" action="{{ item_path }}/replace{{ list_query }}"
+        data-confirm-title="Regenerate all of {{ kind }} #{{ item.id }}?"
+        data-confirm-body="A new prompt, a new title and a new image replace the current ones. The id stays. You cannot undo this."
+        data-confirm-action="Regenerate all">
+    <h3>New prompt, title and image</h3>
+    <p>{% if kind == "mix" %}Writes a new prompt and title from the same source arts{% else %}Writes a new prompt and title{% endif %}, then renders a new image. All three replace the current ones. The id stays.</p>
+    <div class="action-row">
+      <div class="field">
+        <label for="replace-text-model">Text model</label>
+        <select id="replace-text-model" name="text_model">
+          <option value="">Random from the pool</option>
+          {% for model in text_models %}
+            <option value="{{ model }}">{{ model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="replace-image-model">Image model</label>
+        <select id="replace-image-model" name="image_model">
+          <option value="">Random from the pool</option>
+          {% for model in image_models %}
+            <option value="{{ model }}">{{ model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit"{% if regenerating %} aria-disabled="true"{% endif %}>Regenerate all</button>
+    </div>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="delete-title">
+  <h2 class="section-title" id="delete-title">Delete</h2>
+  <form class="action" id="delete-form" method="post" action="{{ item_path }}/delete{{ list_query }}"
+        data-confirm-title="Delete {{ kind }} #{{ item.id }}?"
+        data-confirm-body="“{{ item.title }}” is removed from the Gallery. You cannot undo this."
+        data-confirm-action="Delete {{ kind }}" data-confirm-danger>
+    <p>{% if kind == "mix" %}Removes this mix from the Gallery. The source arts stay.{% else %}Removes this art from the Gallery. Mixes made from it stay, without the link to it.{% endif %} You cannot undo this.</p>
+    <button class="btn btn-danger" type="submit">Delete {{ kind }}</button>
+  </form>
+</section>
