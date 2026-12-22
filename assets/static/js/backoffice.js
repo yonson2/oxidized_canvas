@@ -63,6 +63,9 @@
   }
 
   if (editForm) {
+    if (dirty) {
+      window.addEventListener('beforeunload', warnBeforeLeave);
+    }
     editForm.addEventListener('input', function () {
       if (!dirty) {
         dirty = true;

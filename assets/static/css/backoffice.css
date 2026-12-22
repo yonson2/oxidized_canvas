@@ -807,8 +807,8 @@ kbd {
 
 .login {
   width: min(24rem, 100%);
-  margin: 12vh auto 0;
-  padding: 0 var(--bo-gutter);
+  margin: 0 auto;
+  padding: 12vh var(--bo-gutter) 0;
 }
 .login .bo-wordmark {
   display: block;
