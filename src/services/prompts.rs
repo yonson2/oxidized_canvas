@@ -277,7 +277,7 @@ pub async fn ask(
 ///
 /// If the reply holds no usable prompt.
 pub fn parse_prompt(reply: &str) -> Result<String, Error> {
-    let prompt = one_line(unquote(&extract(reply, "prompt")?));
+    let prompt = clean_prompt(&extract(reply, "prompt")?);
     if prompt.is_empty() {
         return Err(Error::InvalidReply("empty prompt".to_string()));
     }
@@ -290,8 +290,7 @@ pub fn parse_prompt(reply: &str) -> Result<String, Error> {
 ///
 /// If the reply holds no title, or the title is too long.
 pub fn parse_title(reply: &str) -> Result<String, Error> {
-    let title = one_line(unquote(&extract(reply, "title")?));
-    let title = unquote(title.trim_end_matches('.')).to_string();
+    let title = clean_title(&extract(reply, "title")?);
     match title.chars().count() {
         0 => Err(Error::InvalidReply("empty title".to_string())),
         n if n > MAX_TITLE_CHARS => Err(Error::InvalidReply(format!(
@@ -301,20 +300,70 @@ pub fn parse_title(reply: &str) -> Result<String, Error> {
     }
 }
 
-/// `unquote` removes one pair of quotation marks around `text`. Older saved
-/// prompts and titles were stored wrapped in quotes.
+/// `clean_prompt` puts a prompt on one line and removes wrapping quotes,
+/// Markdown and a `Prompt:` label.
 #[must_use]
-pub fn unquote(text: &str) -> &str {
-    let text = text.trim();
-    for (open, close) in [('"', '"'), ('\'', '\''), ('“', '”'), ('‘', '’'), ('«', '»')] {
-        if let Some(inner) = text
-            .strip_prefix(open)
-            .and_then(|rest| rest.strip_suffix(close))
-        {
-            return inner.trim();
+pub fn clean_prompt(text: &str) -> String {
+    let text = one_line(text);
+    strip_wrapping(strip_label(strip_wrapping(&text), "prompt:")).to_string()
+}
+
+/// `clean_title` puts a title on one line and removes wrapping quotes,
+/// Markdown, a `Title:` label and a trailing period.
+#[must_use]
+pub fn clean_title(text: &str) -> String {
+    let text = one_line(text);
+    let text = strip_wrapping(strip_label(strip_wrapping(&text), "title:"));
+    strip_wrapping(text.trim_end_matches('.')).to_string()
+}
+
+/// `strip_wrapping` removes quotation marks, Markdown emphasis and a Markdown
+/// heading mark that wrap the whole of `text`, repeating until none is left.
+///
+/// Models add these, and older saved prompts and titles kept them.
+#[must_use]
+pub fn strip_wrapping(text: &str) -> &str {
+    const PAIRS: [(&str, &str); 10] = [
+        ("**", "**"),
+        ("__", "__"),
+        ("*", "*"),
+        ("_", "_"),
+        ("`", "`"),
+        ("\"", "\""),
+        ("'", "'"),
+        ("“", "”"),
+        ("‘", "’"),
+        ("«", "»"),
+    ];
+    let mut text = text.trim();
+    loop {
+        let heading = text.trim_start_matches('#');
+        let inner = if heading.len() < text.len() && heading.starts_with(char::is_whitespace) {
+            heading
+        } else {
+            PAIRS
+                .iter()
+                .find_map(|(open, close)| text.strip_prefix(open)?.strip_suffix(close))
+                .unwrap_or(text)
         }
+        .trim();
+        if inner == text {
+            return text;
+        }
+        text = inner;
     }
-    text
+}
+
+/// `strip_label` removes a leading `label` such as `Title:`, in any case and
+/// optionally in Markdown bold.
+fn strip_label<'a>(text: &'a str, label: &str) -> &'a str {
+    let rest = text.trim_start_matches(['*', '_']);
+    match rest.get(..label.len()) {
+        Some(head) if head.eq_ignore_ascii_case(label) => {
+            rest[label.len()..].trim_start_matches(['*', '_']).trim()
+        }
+        _ => text,
+    }
 }
 
 /// `extract` returns the text inside the last `<tag>` of `reply`. A reply
@@ -340,7 +389,7 @@ fn bullets(items: &[&str]) -> String {
     }
     items
         .iter()
-        .map(|item| format!("- {}", one_line(unquote(item))))
+        .map(|item| format!("- {}", one_line(strip_wrapping(item))))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -398,18 +447,56 @@ mod tests {
     }
 
     #[test]
+    fn parse_title_strips_markdown_wrappers() {
+        for reply in [
+            "<title>**Doppler Hush, One Ember**</title>",
+            "**Doppler Hush, One Ember**",
+            "*Doppler Hush, One Ember*",
+            "__Doppler Hush, One Ember__",
+            "`Doppler Hush, One Ember`",
+            "# Doppler Hush, One Ember",
+            "Title: Doppler Hush, One Ember",
+            "**Title:** \"Doppler Hush, One Ember\"",
+            "\"**Doppler Hush, One Ember**\".",
+        ] {
+            assert_eq!(
+                parse_title(reply).unwrap(),
+                "Doppler Hush, One Ember",
+                "{reply}"
+            );
+        }
+    }
+
+    #[test]
+    fn parse_prompt_strips_markdown_wrappers() {
+        assert_eq!(
+            parse_prompt("<prompt>**Linocut of a ferry in fog**</prompt>").unwrap(),
+            "Linocut of a ferry in fog"
+        );
+    }
+
+    #[test]
+    fn strip_wrapping_keeps_inner_markdown_and_apostrophes() {
+        assert_eq!(
+            strip_wrapping("Monet's *quiet* pond"),
+            "Monet's *quiet* pond"
+        );
+        assert_eq!(strip_wrapping("snake_case_name"), "snake_case_name");
+    }
+
+    #[test]
     fn parse_title_rejects_overlong_titles() {
         let reply = format!("<title>{}</title>", "word ".repeat(10));
         assert!(parse_title(&reply).is_err());
     }
 
     #[test]
-    fn unquote_keeps_inner_apostrophes() {
+    fn strip_wrapping_keeps_inner_apostrophes() {
         assert_eq!(
-            unquote("\"Monet's 'Water Lilies'\""),
+            strip_wrapping("\"Monet's 'Water Lilies'\""),
             "Monet's 'Water Lilies'"
         );
-        assert_eq!(unquote("Monet's pond"), "Monet's pond");
+        assert_eq!(strip_wrapping("Monet's pond"), "Monet's pond");
     }
 
     #[test]

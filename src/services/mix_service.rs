@@ -238,7 +238,7 @@ async fn rerender_mix_image_inner(
     )
     .await;
     let image = img_gen
-        .generate(prompts::unquote(&mix_to_replace.prompt))
+        .generate(prompts::strip_wrapping(&mix_to_replace.prompt))
         .await
         .map_err(|e| Error::Message(format!("Failed to generate image: {e}")))?;
 
