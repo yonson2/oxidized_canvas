@@ -6,3 +6,4 @@ pub mod prompts;
 pub mod realtime;
 pub mod regen_jobs;
 pub mod service_provider;
+pub mod thumbnail;
