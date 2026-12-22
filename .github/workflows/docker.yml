@@ -49,7 +49,7 @@ jobs:
         run: |
           if [ -n "$COOLIFY_WEBHOOK" ]; then
             curl -fsS --max-time 30 \
-              --request GET "$COOLIFY_WEBHOOK" \
+              --request POST "$COOLIFY_WEBHOOK" \
               --header "Authorization: Bearer $COOLIFY_TOKEN"
           else
             echo "COOLIFY_WEBHOOK not set; skipping Coolify trigger"
